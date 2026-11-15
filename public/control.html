@@ -246,7 +246,7 @@
 
   let lastInfo = 0;
   function connect() {
-    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws = new WebSocket(`ws://${location.host}/ws?role=control`); // el panel sólo recibe lo que usa
     ws.onmessage = (m) => {
       const msg = JSON.parse(m.data);
       if (msg.type === 'config') {

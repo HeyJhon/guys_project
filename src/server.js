@@ -80,9 +80,18 @@ const announcer = new Announcer({
 
 // ---------- Juego ----------
 const sockets = new Set();
-function broadcast(msg) {
-  const raw = JSON.stringify(msg);
-  for (const ws of sockets) if (ws.readyState === 1) ws.send(raw);
+// Cada mensaje va sólo a quien lo usa: el panel no necesita efectos ni posiciones, y el overlay no necesita ajustes.
+const ROUTE = { status: 'control', settings: 'control', players: 'overlay', effect: 'overlay', sound: 'overlay', speak: 'overlay' };
+function broadcast(msg, only = ROUTE[msg.type]) {
+  let raw = null; // sólo se serializa si hay alguien que lo reciba
+  for (const ws of sockets) {
+    if (ws.readyState !== 1 || (only && ws.role !== only)) continue;
+    ws.send(raw ??= JSON.stringify(msg));
+  }
+}
+function connected(role) {
+  for (const ws of sockets) if (ws.role === role && ws.readyState === 1) return true;
+  return false;
 }
 
 function onGameEffect(effect) {
@@ -118,7 +127,7 @@ const onEvent = (ev) => {
 // ---------- Bots ----------
 const botTicker = createBotTicker({ settings: () => game.settings, act: () => game.botAct() });
 
-const statusMsg = () => ({ type: 'status', source, sim: !!sim, voice: tts.state.note, real: game.realRunners(), runners: game.race.beans.size, viewers: game.snapshot().viewers });
+const statusMsg = () => ({ type: 'status', source, sim: !!sim, voice: tts.state.note, real: game.realRunners(), runners: game.race.beans.size, viewers: game.viewerCount() });
 const setStatus = (s) => {
   source = { ...source, ...s };
   console.log(`[tiktok] ${s.status}: ${s.detail ?? ''}`);
@@ -141,10 +150,35 @@ if (simOnly) {
 }
 
 const sendPlayers = (target = broadcast) => target({ type: 'players', players: game.playersInfo() });
+// El juego avanza a 20 Hz. El estado se envía:
+//  · al overlay, a 20 Hz mientras algo se mueve; si todo está quieto (salida, podio, pausa), a 5 Hz
+//    o en cuanto cambia algo (fase, pausa, pista, entra o sale un frijolito);
+//  · al panel de control, 4 veces por segundo y sin posiciones (no las usa);
+//  · a nadie si no hay nadie conectado (ni siquiera se construye).
+const CALM_STATE_MS = 200;
+const CONTROL_STATE_MS = 250;
+let lastOverlayAt = 0, lastControlAt = 0, lastKey = '';
 setInterval(() => {
   game.tick();
-  if (game.playersDirty) sendPlayers();
-  broadcast({ type: 'state', state: game.snapshot() });
+  const overlay = connected('overlay');
+  const dirty = game.playersDirty;
+  if (dirty && overlay) sendPlayers();
+  const control = connected('control');
+  if (!overlay && !control) return;
+  const now = Date.now();
+  const key = `${game.phase}|${game.paused}|${game.mapIndex}|${game.race.beans.size}`;
+  const changed = key !== lastKey;
+  lastKey = key;
+  const toOverlay = overlay && (!game.calm || changed || dirty || now - lastOverlayAt >= CALM_STATE_MS);
+  const toControl = control && (changed || now - lastControlAt >= CONTROL_STATE_MS);
+  if (!toOverlay && !toControl) return;
+  const state = game.snapshot();
+  if (toOverlay) { lastOverlayAt = now; broadcast({ type: 'state', state }, 'overlay'); }
+  if (toControl) {
+    lastControlAt = now;
+    const { beans, top, podium, ...light } = state;
+    broadcast({ type: 'state', state: light }, 'control');
+  }
 }, 50);
 setInterval(() => announcer.tick(), 250);
 setInterval(() => botTicker.tick(), 100);
@@ -202,15 +236,17 @@ const sendSettings = (target) => target({
 // Efectos de regalo activos (con su coste ajustado) para la barra del overlay y los botones de prueba.
 const sendCosmetics = (target) => target({ type: 'cosmetics', cosmetics: activeCosmetics(game.settings.gifts), likeGiant: game.settings.likeGiant });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  // El panel se conecta a /ws?role=control; cualquier otro cliente es un overlay.
+  ws.role = new URL(req.url, 'http://localhost').searchParams.get('role') === 'control' ? 'control' : 'overlay';
   sockets.add(ws);
+  lastKey = ''; // el siguiente tick envía el estado al momento
   const send = (m) => ws.send(JSON.stringify(m));
   send({ type: 'config', race: RACE, serverId: SERVER_ID });
-  send(statusMsg());
   send({ type: 'audio', ...audio });
-  sendSettings(send);
   sendCosmetics(send);
-  sendPlayers(send);
+  if (ws.role === 'control') { send(statusMsg()); sendSettings(send); }
+  else sendPlayers(send);
   ws.on('close', () => sockets.delete(ws));
   ws.on('message', (raw) => {
     let msg;

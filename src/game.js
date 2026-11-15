@@ -213,6 +213,22 @@ export class Game {
     return removed;
   }
 
+  /** Nº de espectadores que reportó TikTok (null si el dato es viejo o aún no ha llegado). */
+  viewerCount() {
+    const v = this.viewers;
+    return v && this.now() - v.at <= PRESENCE.viewersFreshMs ? v.count : null;
+  }
+
+  /**
+   * true si los frijolitos están quietos (pausa, podio, salida sin cuenta atrás cercana):
+   * el servidor aprovecha para enviar el estado mucho menos a menudo.
+   */
+  get calm() {
+    if (this.paused || this.phase === 'results') return true;
+    if (this.phase !== 'lobby') return false;
+    return !this.race.beans.size || RACE.lobbyMs - (this.now() - this.phaseAt) > 4_000;
+  }
+
   realRunners() {
     let n = 0;
     for (const k of this.race.beans.keys()) if (!this.byN.get(k)?.bot) n += 1;
@@ -443,6 +459,12 @@ export class Game {
 
   // ---------- Estado para el overlay ----------
 
+  #realPlayers() {
+    let n = 0;
+    for (const p of this.players.values()) if (!p.bot) n += 1;
+    return n;
+  }
+
   /** Lista de jugadores (aspecto, nombre, efectos). Se envía sólo cuando cambia. */
   playersInfo() {
     this.playersDirty = false;
@@ -471,8 +493,8 @@ export class Game {
       finished: this.race.finishOrder.length,
       likes: this.likeTotal,
       runners: this.race.beans.size,
-      viewers: this.viewers && now - this.viewers.at <= PRESENCE.viewersFreshMs ? this.viewers.count : null,
-      waiting: Math.max(0, [...this.players.values()].filter((p) => !p.bot).length - this.realRunners()),
+      viewers: this.viewerCount(),
+      waiting: Math.max(0, this.#realPlayers() - this.realRunners()),
       leaderZ: standings[0] ? Math.min(this.map.length, standings[0].z) : 0,
       top: standings.slice(0, 3).map((b) => b.n),
       beans,

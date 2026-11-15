@@ -339,3 +339,21 @@ test('premios del podio: no quitan un efecto mejor y se pueden apagar', () => {
   const g2 = play({ podiumRewards: false }, false);
   assert.ok(g2.podium.every((pl) => g2.playersInfo().find((p) => p.n === pl.n).cosmetic === null));
 });
+
+test('calm: sólo en pausa, podio o salida sin cuenta atrás cercana (el servidor envía menos estado)', () => {
+  const { game, advance } = setup();
+  assert.equal(game.calm, true);                      // salida vacía
+  game.handle({ type: 'member', user: u(1) });
+  assert.equal(game.calm, true);                      // falta mucho para la cuenta atrás
+  advance(RACE.lobbyMs - 3000);
+  assert.equal(game.calm, false);                     // 3, 2, 1…
+  advance(3100);
+  assert.equal(game.phase, 'race');
+  assert.equal(game.calm, false);
+  game.setPaused(true);
+  assert.equal(game.calm, true);
+  game.setPaused(false);
+  game.skip();
+  assert.equal(game.phase, 'results');
+  assert.equal(game.calm, true);
+});
