@@ -115,6 +115,8 @@ Parámetros de la URL:
 | `&gifts=0` | Sin la barra de regalos de abajo |
 | `&sound=0` | Sin sonido |
 | `&quality=low` | Sin sombras ni antialiasing, para PCs modestos |
+| `&fps=60` | El 3D se dibuja a 30 fps por defecto (TikTok emite a 30, y así gasta la mitad de GPU). Con esto vuelve a 60 |
+| `&scale=0.75` | Dibuja el 3D a menor resolución (de 0.5 a 1) y lo estira: mucho menos trabajo para la gráfica. El HUD y los nombres siguen nítidos |
 
 ## Cómo está hecho
 - `public/shared/maps.js`: las pistas y obstáculos.

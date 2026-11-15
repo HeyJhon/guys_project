@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const MAX = 3000;
 
 export class Particles {
-  constructor(scene) {
+  constructor(scene, renderScale = 1) {
     this.pos = new Float32Array(MAX * 3);
     this.col = new Float32Array(MAX * 3);
     this.size = new Float32Array(MAX);
@@ -22,15 +22,17 @@ export class Particles {
     g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
     const m = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: renderScale } }, // el tamaño en píxeles sigue a la resolución del 3D
       transparent: true,
       depthWrite: false,
       vertexShader: `
         attribute float size; attribute float alpha; attribute vec3 color;
+        uniform float uScale;
         varying float vA; varying vec3 vC;
         void main() {
           vA = alpha; vC = color;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * (900.0 / -mv.z);
+          gl_PointSize = size * uScale * (900.0 / -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `

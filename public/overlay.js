@@ -1,5 +1,6 @@
 // Overlay "Gomi Rush": recibe el estado del servidor y dibuja la carrera en 3D (Three.js).
 // Parámetros de URL: ?bg=transparent  ?names=0 (sin etiquetas)  ?bubbles=0  ?acts=0 (laterales)  ?gifts=0 (barra de regalos)  ?sound=0  ?quality=low
+//                    ?fps=60 (por defecto 30)  ?scale=0.75 (resolución del 3D, 0.5-1)
 import * as THREE from 'three';
 import { MAPS } from '/shared/maps.js';
 import { World } from '/world.js';
@@ -12,6 +13,10 @@ const params = new URLSearchParams(location.search);
 const showNames = params.get('names') !== '0';
 const showBubbles = params.get('bubbles') !== '0';
 const lowQuality = params.get('quality') === 'low';
+// TikTok emite a 30 fps: dibujar a 60 gasta el doble de GPU sin que se vea en el live.
+const fpsCap = Math.max(10, Math.min(60, Number(params.get('fps')) || 30));
+// Resolución interna del 3D (el HUD siempre va a 1080x1920): 0.75 = 44 % menos píxeles.
+const renderScale = Math.max(0.5, Math.min(1, Number(params.get('scale')) || 1));
 if (params.get('acts') === '0' || params.get('howto') === '0') { $('#left').classList.add('hidden'); $('#right').classList.add('hidden'); }
 if (params.get('gifts') === '0') $('#giftbar').classList.add('hidden');
 const transparent = params.get('bg') === 'transparent';
@@ -32,7 +37,7 @@ setTimeout(checkAudio, 500);
 // ---------- Three.js ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: !lowQuality, alpha: transparent });
 renderer.setPixelRatio(1);
-renderer.setSize(1080, 1920, false);
+renderer.setSize(Math.round(1080 * renderScale), Math.round(1920 * renderScale), false); // el CSS lo estira a 1080x1920
 renderer.shadowMap.enabled = !lowQuality;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -50,7 +55,7 @@ sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 
 const world = new World(scene);
-const particles = new Particles(scene);
+const particles = new Particles(scene, renderScale);
 const W = (z) => -z;
 
 // ---------- Estado ----------
@@ -408,9 +413,16 @@ function onEffect(e) {
 // ---------- Bucle de dibujo ----------
 const tmp = new THREE.Vector3();
 let lastT = now();
-function frame() {
-  try { draw(); } catch (e) { console.error(e); } // un error de dibujo nunca congela el overlay
+const frameMs = 1000 / fpsCap;
+let lastFrame = 0;
+function frame(ts) {
   requestAnimationFrame(frame);
+  if (fpsCap < 60) {
+    const elapsed = ts - lastFrame;
+    if (elapsed < frameMs - 1) return; // todavía no toca: no se dibuja nada
+    lastFrame = elapsed > frameMs * 4 ? ts : ts - (elapsed % frameMs);
+  }
+  try { draw(); } catch (e) { console.error(e); } // un error de dibujo nunca congela el overlay
 }
 function draw() {
   const clock = now();
