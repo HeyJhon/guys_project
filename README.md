@@ -18,7 +18,7 @@ Likes, compartidos, follows y regalos **nunca dan ventaja**: ni velocidad, ni pr
 | Interacción | Qué pasa |
 |---|---|
 | 👋 **Entrar al live** | Tu frijolito aparece en la salida con un color, estampado y sombrero propios. Siempre son los mismos para ti, porque salen de tu id |
-| ❤️ **Likes** | Sale un corazón del botón ❤️ del lateral y vuela hasta tu frijolito. Cuando le llega, da un salto bien visible (más alto con más likes), gira y brilla. Al juntar los likes que marques en el panel (por defecto **10**; 0 = nunca) se vuelve 🫧 **Gigante** 10 s. En la barra de abajo hay una tarjeta "❤️ N · Gigante" con ese número |
+| ❤️ **Likes** | Con tu **primer like** sale un corazón del botón ❤️ del lateral y vuela hasta tu frijolito: cuando le llega, da un salto bien visible, gira y brilla. Después el corazón queda en suspenso (los likes sólo suman en el contador, para no gastar recursos animando cada uno) y vuelve a salir al completar los likes del Gigante. Al juntar los likes que marques en el panel (por defecto **10**; 0 = nunca) se vuelve 🫧 **Gigante** 10 s. En la barra de abajo hay una tarjeta "❤️ N · Gigante" con ese número |
 | 💬 **Comentario** | Tu frijolito acelera un poco (💨 estela azul) y tu texto aparece unos segundos en un **globito negro con letras blancas** sobre tu frijolito, y lo sigue mientras corre |
 | 🔗 **Compartir** | Explosión de confeti sobre tu frijolito y aviso abajo |
 | 💖 **Seguir** | Lluvia de corazones y aviso |

@@ -64,10 +64,16 @@ export const PODIUM_REWARDS = ['crown', 'balloon', 'sparkle'];
 // Likes: cada like hace saltar a tu frijolito (sólo se ve, no cambia la carrera) y, al juntar
 // `giantEvery` likes, se vuelve Gigante (el mismo efecto cosmético del regalo, durante `giantMs`).
 // El nº de likes se cambia en el panel (0 = desactivado). Los bots no se vuelven gigantes.
+//
+// Ahorro de animaciones: NO se anima cada like. El primer like de una persona lanza su corazón y
+// después queda en suspenso hasta que junta los likes del Gigante: ahí vuelve a salir el corazón (y crece).
+// Mientras tanto los likes sólo suman en el contador (no se envía nada al overlay).
+// Si el Gigante está apagado (0) o es un bot, sale como mucho un corazón cada `heartEveryMs` por frijolito.
 export const LIKES = {
   giantEvery: 10,
   giantMax: 10_000,
   giantMs: 10_000,
+  heartEveryMs: 5_000,
 };
 
 // Acelerón por comentar: durante la carrera, cada comentario da +15 % de velocidad durante 2 s.

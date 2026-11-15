@@ -152,6 +152,7 @@ function renderHud(st) {
   $('#runners').textContent = `👥 ${st.runners}${st.waiting ? ` · ⏳ ${st.waiting}` : ''}`;
   $('#paused').classList.toggle('hidden', !st.paused);
   $('#pause').classList.toggle('on', st.paused);
+  if (typeof st.likes === 'number' && st.likes !== counts.like) bump('like', st.likes - counts.like);
   renderLeaders(st);
 
   // Centro: presentación de la pista, cuenta atrás, ¡YA!
@@ -216,10 +217,9 @@ function stagePoint(el) {
 // Corazones que salen del botón de likes y vuelan hasta el frijolito: al llegar, salta.
 let hearts = [];
 const MAX_HEARTS = 30;
-function sendHearts(n, count) {
+function sendHearts(n, count, shots = 1) {
   const b = beans.get(n);
   if (!b) return;
-  const shots = Math.min(3, Math.ceil(count / 5));
   const likeIc = $('#act-like .ic');
   if (hearts.length >= MAX_HEARTS || $('#left').classList.contains('hidden') || !likeIc) { heartArrive(n, count); return; } // demasiados: reacción directa
   const from = stagePoint(likeIc);
@@ -335,7 +335,7 @@ function onEffect(e) {
       break;
     case 'leave': removeBean(e.n, true); break;
     case 'like':
-      bump('like', e.count);
+      // Llega sólo el primer like de cada persona (o uno cada pocos segundos): el resto va en st.likes
       if (b) sendHearts(e.n, e.count); // el frijolito salta cuando le llega el corazón
       break;
     case 'boost':
@@ -364,6 +364,7 @@ function onEffect(e) {
       const lc = document.querySelector('.gift[data-c="likeGiant"]');
       if (lc) restartAnim(lc, 'flash');
       toast(e.icon, e.user, `¡${e.likes} likes! ${e.cosmeticName}`, '', 3500);
+      if (b) sendHearts(e.n, e.likes, 3); // vuelve el corazón al completar los likes
       if (at) {
         particles.spawn(at[0], at[1] + 1, at[2], { n: 60, colors: ['#ff5d8f', '#ffb3d1', '#ffffff', '#62b6ff'], speed: 6, up: 5, size: 0.45, life: 1.4, gravity: 4 });
         likeReact(b.mesh, 10);

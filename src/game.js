@@ -115,6 +115,7 @@ export class Game {
     this.paused = false;
     this.lastNow = now();
     this.playersDirty = true;
+    this.likeTotal = 0; // likes recibidos desde que arrancó el servidor
     this.#enterLobby();
   }
 
@@ -261,14 +262,26 @@ export class Game {
     switch (ev.type) {
       case 'like': {
         const count = Math.max(1, Math.min(500, Number(ev.count) || 1));
-        this.onEffect({ kind: 'like', n: p.n, count, bot: p.bot });
+        this.likeTotal += count; // el contador del overlay viaja en el estado, no en un efecto por like
         const every = this.settings.likeGiant;
-        if (!every || p.bot) break;
+        if (!every || p.bot) {
+          // Sin Gigante por likes: como mucho un corazón cada cierto tiempo por frijolito
+          if (t - (p.lastHeartAt ?? -Infinity) >= LIKES.heartEveryMs) {
+            p.lastHeartAt = t;
+            this.onEffect({ kind: 'like', n: p.n, count, bot: p.bot });
+          }
+          break;
+        }
         p.likes = (p.likes ?? 0) + count;
-        if (p.likes < every) break;
+        if (p.likes < every) {
+          // Sólo se anima el primer like; después queda en suspenso hasta juntar los del Gigante
+          if (!p.likeShown) { p.likeShown = true; this.onEffect({ kind: 'like', n: p.n, count, bot: p.bot }); }
+          break;
+        }
         p.likes %= every;
-        // No pisa un efecto de regalo que siga activo (sí alarga un Gigante).
-        if (p.cosmetic && p.cosmetic.id !== 'giant') break;
+        p.likeShown = true;
+        // No pisa un efecto de regalo que siga activo (sí alarga un Gigante): sólo el corazón.
+        if (p.cosmetic && p.cosmetic.id !== 'giant') { this.onEffect({ kind: 'like', n: p.n, count: every, bot: p.bot }); break; }
         const giant = COSMETICS.find((c) => c.id === 'giant');
         p.cosmetic = { id: 'giant', until: Math.max(p.cosmetic?.until ?? 0, t + LIKES.giantMs) };
         this.playersDirty = true;
@@ -456,6 +469,7 @@ export class Game {
       resultsLeftMs: this.phase === 'results' && this.settings.autoRestart ? Math.max(0, RACE.resultsMs - (now - this.phaseAt)) : null,
       quota: this.quota,
       finished: this.race.finishOrder.length,
+      likes: this.likeTotal,
       runners: this.race.beans.size,
       viewers: this.viewers && now - this.viewers.at <= PRESENCE.viewersFreshMs ? this.viewers.count : null,
       waiting: Math.max(0, [...this.players.values()].filter((p) => !p.bot).length - this.realRunners()),

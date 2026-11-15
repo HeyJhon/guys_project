@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, cleanComment, cosmeticFor, safeName } from '../src/game.js';
 import { seeded } from '../src/race.js';
-import { RACE, BOTS, BUBBLES, COMMENT_BOOST, COSMETICS } from '../src/config.js';
+import { RACE, BOTS, BUBBLES, COMMENT_BOOST, COSMETICS, LIKES } from '../src/config.js';
 
 function setup(opts = {}) {
   let t = 1_000_000;
@@ -134,6 +134,36 @@ test('10 likes = Gigante (acumulados, sin pisar un regalo y ajustable)', () => {
   game.setSettings({ likeGiant: 0 });
   game.handle({ type: 'like', user: u(3), count: 50 });
   assert.equal(info('@user3').cosmetic, null);
+});
+
+test('likes: sólo se anima el primer corazón; en suspenso hasta completar los del Gigante', () => {
+  const { game, kinds, advance } = setup({ settings: { likeGiant: 30 } });
+  game.handle({ type: 'like', user: u(1), count: 5 });
+  assert.equal(kinds('like').length, 1);                    // primer like: corazón
+  for (let i = 0; i < 4; i++) game.handle({ type: 'like', user: u(1), count: 5 }); // 25: nada que animar
+  assert.equal(kinds('like').length, 1);
+  assert.equal(kinds('likeGiant').length, 0);
+  game.handle({ type: 'like', user: u(1), count: 5 });      // 30: corazón + Gigante
+  assert.equal(kinds('likeGiant').length, 1);
+  for (let i = 0; i < 5; i++) game.handle({ type: 'like', user: u(1), count: 5 }); // otra vez en suspenso
+  assert.equal(kinds('like').length, 1);
+  game.handle({ type: 'like', user: u(1), count: 5 });      // 30 de nuevo
+  assert.equal(kinds('likeGiant').length, 2);
+  assert.equal(game.snapshot().likes, 60);                  // el contador sí suma todos
+
+  // Con un regalo activo no se hace Gigante, pero el corazón sale al completar los likes
+  game.handle({ type: 'gift', user: u(2), diamonds: 100 });
+  game.handle({ type: 'like', user: u(2), count: 30 });
+  assert.equal(kinds('like').filter((e) => e.n === 2).length, 1);
+  assert.equal(kinds('likeGiant').length, 2);
+
+  // Gigante apagado: como mucho un corazón cada LIKES.heartEveryMs por frijolito
+  game.setSettings({ likeGiant: 0 });
+  for (let i = 0; i < 10; i++) game.handle({ type: 'like', user: u(3), count: 5 });
+  assert.equal(kinds('like').filter((e) => e.n === 3).length, 1);
+  advance(LIKES.heartEveryMs);
+  game.handle({ type: 'like', user: u(3), count: 5 });
+  assert.equal(kinds('like').filter((e) => e.n === 3).length, 2);
 });
 
 test('regalos ajustables: se pueden quitar efectos y cambiar su coste', () => {
