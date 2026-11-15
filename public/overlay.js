@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { MAPS } from '/shared/maps.js';
 import { World } from '/world.js';
-import { makeBean, setCosmetic, animateBean, likeReact } from '/beans.js';
+import { makeBean, setCosmetic, animateBean, likeReact, disposeBean } from '/beans.js';
 import { Particles } from '/particles.js';
 import { play, speak, setVolume, setEnabled, isBlocked, unlock } from '/sounds.js';
 
@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(52, 1080 / 1920, 0.5, 400);
 scene.add(new THREE.HemisphereLight('#fff4fb', '#ffd0e4', 1.6));
 const sun = new THREE.DirectionalLight('#ffffff', 2.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024); // 4 veces menos píxeles de sombra que 2048 (con PCF apenas se nota)
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
@@ -99,6 +99,7 @@ function removeBean(n, poof = true) {
   if (!b) return;
   if (poof && b.cur) particles.spawn(b.cur.x, b.cur.y + 1, W(b.cur.z), { n: 20, colors: ['#ffffff', '#ffd6e8'], speed: 3, up: 1, gravity: 0 });
   scene.remove(b.mesh);
+  disposeBean(b.mesh);
   b.tag?.remove();
   beans.delete(n);
 }
