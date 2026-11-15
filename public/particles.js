@@ -2,6 +2,12 @@
 import * as THREE from 'three';
 
 const MAX = 3000;
+const colorCache = new Map(); // '#rrggbb' -> THREE.Color (no se crea un objeto por cada emisión)
+function colorOf(hex) {
+  let c = colorCache.get(hex);
+  if (!c) { c = new THREE.Color(hex); colorCache.set(hex, c); }
+  return c;
+}
 
 export class Particles {
   constructor(scene, renderScale = 1) {
@@ -51,15 +57,16 @@ export class Particles {
   }
 
   spawn(x, y, z, { n = 20, colors = ['#ffffff'], speed = 4, up = 3, size = 0.35, life = 1, gravity = 6 } = {}) {
-    const cols = colors.map((c) => new THREE.Color(c));
+    const { pos, vel, col } = this;
     for (let k = 0; k < n; k++) {
       const i = this.count < MAX ? this.count++ : Math.floor(Math.random() * MAX);
       const a = Math.random() * Math.PI * 2, e = Math.random() * Math.PI - Math.PI / 2;
       const v = speed * (0.4 + Math.random() * 0.6);
-      this.pos.set([x, y, z], i * 3);
-      this.vel.set([Math.cos(a) * Math.cos(e) * v, Math.abs(Math.sin(e)) * v + up, Math.sin(a) * Math.cos(e) * v], i * 3);
-      const c = cols[k % cols.length];
-      this.col.set([c.r, c.g, c.b], i * 3);
+      const j = i * 3;
+      pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
+      vel[j] = Math.cos(a) * Math.cos(e) * v; vel[j + 1] = Math.abs(Math.sin(e)) * v + up; vel[j + 2] = Math.sin(a) * Math.cos(e) * v;
+      const c = colorOf(colors[k % colors.length]);
+      col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b;
       this.base[i] = size * (0.6 + Math.random() * 0.8);
       this.life[i] = this.maxLife[i] = life * (0.6 + Math.random() * 0.6);
       this.grav[i] = gravity;
@@ -67,6 +74,11 @@ export class Particles {
   }
 
   update(dt) {
+    if (!this.count) { // nada vivo: ni recorrer ni subir datos a la GPU
+      if (this.points.visible) { this.points.visible = false; this.geo.setDrawRange(0, 0); }
+      return;
+    }
+    this.points.visible = true;
     let w = 0;
     for (let i = 0; i < this.count; i++) {
       this.life[i] -= dt;
@@ -85,6 +97,13 @@ export class Particles {
     }
     this.count = w;
     this.geo.setDrawRange(0, this.count);
-    for (const k of ['position', 'color', 'size', 'alpha']) this.geo.attributes[k].needsUpdate = true;
+    // Sólo se sube a la GPU el trozo que se usa, no las 3000 plazas
+    if (!this.count) return;
+    const at = this.geo.attributes;
+    for (const a of [at.position, at.color, at.size, at.alpha]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.count * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 }
