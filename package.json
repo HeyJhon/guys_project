@@ -1,0 +1,24 @@
+{
+  "name": "gomi-rush",
+  "version": "1.0.0",
+  "description": "Juego interactivo para TikTok LIVE: Gomi Rush (carrera de obstáculos con frijolitos)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node src/server.js",
+    "sim": "node src/server.js --sim",
+    "voz:instalar": "node scripts/install-voice.js",
+    "voz:probar": "node scripts/test-voice.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "0.187.0",
+    "tiktok-live-connector": "2.5.0",
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
+  }
+}

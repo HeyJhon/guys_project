@@ -1,0 +1,25 @@
+# Dependencias e instalaciones
+node_modules/
+tools/
+
+# Datos locales (contiene usuarios de los lives y ajustes)
+data/
+
+# Secretos / variables de entorno
+.env
+.env.*
+*.pem
+*.key
+
+# Logs y temporales
+*.log
+npm-debug.log*
+*.tmp
+.cache/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

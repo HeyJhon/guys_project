@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Control · Gomi Rush</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; display: grid; grid-template-columns: 440px 1fr; gap: 24px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  section { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 14px; text-transform: uppercase; color: #94a3b8; margin: 0 0 10px; }
+  button { background: #334155; color: #e2e8f0; border: 0; border-radius: 8px; padding: 10px 14px; margin: 4px 4px 4px 0; cursor: pointer; font-size: 14px; }
+  button:hover { background: #475569; }
+  button.danger { background: #7f1d1d; }
+  button.on { background: #15803d; }
+  button.pulse { animation: pulse 0.3s; }
+  @keyframes pulse { 50% { transform: scale(0.94); background: #15803d; } }
+  input { background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 9px; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  label input { width: auto; margin: 0 4px 0 0; }
+  #status { font-family: monospace; font-size: 13px; white-space: pre-wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #64748b; margin-right: 6px; }
+  .dot.connected, .dot.sim { background: #22c55e; } .dot.retrying, .dot.connecting { background: #f59e0b; } .dot.error { background: #ef4444; }
+  iframe { width: 100%; height: calc(100vh - 48px); border: 0; border-radius: 12px; background: #000; }
+  code { background: #0f172a; padding: 2px 6px; border-radius: 4px; }
+  .hint { font-size: 13px; color: #94a3b8; line-height: 1.5; }
+  .row { display: block; margin: 2px 0; }
+  #info { font-size: 14px; line-height: 1.6; }
+  #info b { color: #4ade80; }
+  .big { font-size: 16px; padding: 12px 18px; }
+  .gift-row { display: grid; grid-template-columns: auto 1fr 110px; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
+  .gift-row input[type=number] { margin: 0; padding: 6px 8px; }
+  .gift-row.off .gname { opacity: 0.45; text-decoration: line-through; }
+  .gift-row small { color: #94a3b8; }
+</style>
+</head>
+<body>
+<div>
+  <h1>🫘 Gomi Rush — Control</h1>
+  <section>
+    <h2>Conexión</h2>
+    <div id="status"><span class="dot"></span>…</div>
+  </section>
+  <section>
+    <h2>Carrera</h2>
+    <div id="info">…</div>
+    <button id="pause" class="big">⏸ Pausa</button>
+    <button data-a="skip" class="big">⏭ Siguiente fase</button>
+    <div class="hint" style="margin:8px 0 4px">Ir a la pista (empieza una salida nueva):</div>
+    <div id="maps"></div>
+  </section>
+  <section>
+    <h2>Opciones</h2>
+    <label class="hint row"><input id="join-on-enter" type="checkbox"> Entrar al live = entrar a la carrera (si no, al primer like o comentario)</label>
+    <label class="hint row"><input id="bubbles" type="checkbox"> Mostrar los comentarios en globitos sobre los frijolitos</label>
+    <label class="hint row"><input id="comment-boost" type="checkbox"> 💨 Comentar da un acelerón pequeño en la carrera (+15 % durante 2 s, como mucho cada 6 s por persona)</label>
+    <div class="hint" style="margin:8px 0 4px">Quitar frijolitos de quien ya no está (TikTok no avisa cuando alguien sale del live)</div>
+    <div class="hint">Quien sólo entró y no interactúa, a los:</div>
+    <div id="visitor-min"></div>
+    <div class="hint">Quien sí interactuó, tras estos minutos sin likes ni comentarios:</div>
+    <div id="idle-min"></div>
+    <label class="hint row"><input id="viewer-cap" type="checkbox"> Si hay más frijolitos que espectadores en el live, quitar los que sobran (primero los que nunca interactuaron)</label>
+    <div class="hint" id="presence-state" style="margin-bottom:8px"></div>
+    <label class="hint row"><input id="podium-rewards" type="checkbox"> 🏆 Premios del podio: 👑 corona al 1.º, 🎈 globo al 2.º y ✨ destellos al 3.º</label>
+    <label class="hint row"><input id="auto-restart" type="checkbox"> Reinicio automático (siguiente pista <span id="screen-secs">9</span> s después del podio)</label>
+    <div class="hint" style="margin:8px 0 4px">Voz automática</div>
+    <label class="hint row"><input id="welcome-voice" type="checkbox"> “nombre entró a la carrera” al entrar al live</label>
+    <label class="hint row"><input id="event-voice" type="checkbox"> Ganador y nueva pista</label>
+    <label class="hint row" style="margin-bottom:10px"><input id="idle-voice" type="checkbox"> Recordatorios si no hay interacción</label>
+    <div class="hint" style="margin-bottom:4px">Bots de apoyo (para cuando hay poca gente)</div>
+    <label class="hint row"><input id="bots" type="checkbox"> 🤖 Activar bots: corren, dan likes y comentan</label>
+    <div class="hint" style="display:flex;align-items:center;gap:10px;margin:6px 0 2px">
+      Intensidad <input id="bot-level" type="range" min="0" max="2" step="1" value="1" style="width:160px;margin:0">
+      <b id="bot-level-v">Media</b>
+    </div>
+    <div class="hint" id="bot-state" style="margin-bottom:6px"></div>
+    <div class="hint" style="margin-bottom:10px">Se ven con 🤖, nunca regalan y no ganan coronas. Desaparecen solos cuando hay 8 o más personas reales corriendo.</div>
+    <button id="sim">🧪 Simulador: OFF</button>
+    <button data-a="resetStats" class="danger">🗑 Borrar ranking de coronas</button>
+  </section>
+  <section>
+    <h2>Regalos</h2>
+    <div class="hint" style="margin-bottom:6px">Activa o quita cada efecto y elige cuántos 💎 diamantes cuesta. Un regalo da el efecto activo más caro que alcance; si no llega a ninguno, sólo se agradece.</div>
+    <div id="gift-settings"></div>
+    <div class="hint" style="display:flex;align-items:center;gap:8px;margin-top:10px">❤️ Likes para ser 🫧 Gigante <input id="like-giant" type="number" min="0" step="1" style="width:90px;margin:0"> (0 = nunca)</div>
+    <button id="gift-defaults" style="margin-top:6px">↺ Valores por defecto</button>
+  </section>
+  <section>
+    <h2>Sonido</h2>
+    <label>Volumen <input id="vol" type="range" min="0" max="100" value="70" style="width:200px;vertical-align:middle"> <span id="vol-v">70%</span></label><br>
+    <button id="mute">🔊 Sonido: ON</button>
+    <label class="hint"><input id="preview-audio" type="checkbox"> Escuchar también en esta vista previa</label>
+    <div class="hint" style="margin:8px 0 4px">Probar (suena en OBS también):</div>
+    <button data-s="pop">Entra</button><button data-s="boing">Like</button><button data-s="bubble">Comentario</button><button data-s="sparkle">Regalo</button>
+    <button data-s="share">Compartir</button><button data-s="follow">Seguir</button><button data-s="bonk">Golpe</button><button data-s="splash">Caída</button>
+    <button data-s="countdown">Cuenta atrás</button><button data-s="go">¡Ya!</button><button data-s="finish">Meta</button><button data-s="win">Ganador</button>
+    <button data-s="applause">👏 Aplausos</button><button id="test-voice">🗣 Probar voz</button>
+    <div id="voice" class="hint" style="margin-top:6px"></div>
+  </section>
+  <section>
+    <h2>Probar evento manual</h2>
+    <input id="user" placeholder="usuario" value="finn">
+    <input id="text" placeholder="comentario" value="¡vamos que gano! 🏁">
+    <button data-e="member">👋 Entra al live</button>
+    <button data-e="like">❤️ Likes</button>
+    <button data-e="chat">💬 Comentario</button>
+    <button data-e="share">🔗 Compartir</button>
+    <button data-e="follow">💖 Seguir</button><br>
+    <div id="gift-buttons"></div>
+    <div style="display:flex;gap:6px;align-items:center"><input id="gift-custom" type="number" min="0" value="1" style="width:90px;margin:0"><button id="gift-custom-btn">🎁 Regalo de N 💎</button></div>
+  </section>
+  <section class="hint">
+    <h2>OBS / TikTok LIVE Studio</h2>
+    Fuente <b>Navegador</b> con URL <code>http://localhost:3000/</code> y tamaño <b>1080×1920</b>.<br>
+    Ocultar: <code>?names=0</code> (nombres) <code>&amp;bubbles=0</code> (globitos) <code>&amp;acts=0</code> (laterales) <code>&amp;gifts=0</code> (barra de regalos) · Sin sonido: <code>&amp;sound=0</code> · PC lento: <code>&amp;quality=low</code><br>
+    Activa <b>“Controlar audio mediante OBS”</b> y la <b>aceleración por hardware</b> del navegador de OBS (el juego es 3D).
+  </section>
+</div>
+<iframe id="preview" src="/?sound=0" title="Vista previa del overlay"></iframe>
+<script>
+  let ws, simOn = false;
+  const $ = (id) => document.getElementById(id);
+  const send = (o) => ws?.readyState === 1 && ws.send(JSON.stringify({ type: 'control', ...o }));
+  const pulse = (b) => { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); };
+  document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+    if (b.dataset.a === 'resetStats' && !confirm('¿Borrar el ranking de coronas?')) return;
+    send({ action: b.dataset.a });
+    pulse(b);
+  });
+  const bindInject = (b) => b.onclick = () => {
+    send({ action: 'inject', event: b.dataset.e, diamonds: Number(b.dataset.d), user: $('user').value, text: $('text').value });
+    pulse(b);
+  };
+  document.querySelectorAll('[data-e]').forEach(bindInject);
+  $('pause').onclick = () => send({ action: 'pause' });
+
+  let muted = false;
+  const vol = $('vol');
+  const sendAudio = () => send({ action: 'audio', volume: vol.value / 100, muted });
+  vol.oninput = () => { $('vol-v').textContent = vol.value + '%'; sendAudio(); };
+  $('mute').onclick = () => { muted = !muted; sendAudio(); };
+  document.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => send({ action: 'testSound', name: b.dataset.s }));
+  $('test-voice').onclick = () => send({ action: 'testVoice', user: $('user').value });
+  $('preview-audio').onchange = (e) => { $('preview').src = e.target.checked ? '/' : '/?sound=0'; };
+  $('sim').onclick = () => send({ action: 'sim', on: !simOn });
+
+  // ---------- Ajustes ----------
+  const BOT_LEVELS = ['low', 'medium', 'high'];
+  const BOT_LABELS = { low: 'Baja', medium: 'Media', high: 'Alta' };
+  let mapNames = [];
+  function minButtons(boxId, options, current, key) {
+    const box = $(boxId);
+    box.innerHTML = '';
+    for (const m of options) {
+      const b = document.createElement('button');
+      b.textContent = m ? m + ' min' : 'Nunca';
+      b.classList.toggle('on', m === current);
+      b.onclick = () => send({ action: 'settings', [key]: m });
+      box.appendChild(b);
+    }
+  }
+  function renderSettings(s, maps, presence) {
+    mapNames = maps;
+    if (presence) {
+      minButtons('visitor-min', presence.visitorOptions, s.visitorMin, 'visitorMin');
+      minButtons('idle-min', presence.idleOptions, s.idleMin, 'idleMin');
+    }
+    $('viewer-cap').checked = s.viewerCap;
+    if (document.activeElement !== $('like-giant')) $('like-giant').value = s.likeGiant;
+    $('auto-restart').checked = s.autoRestart;
+    $('bubbles').checked = s.bubbles;
+    $('comment-boost').checked = s.commentBoost;
+    $('podium-rewards').checked = s.podiumRewards;
+    $('join-on-enter').checked = s.joinOnEnter;
+    $('welcome-voice').checked = s.welcomeVoice;
+    $('event-voice').checked = s.eventVoice;
+    $('idle-voice').checked = s.idleVoice;
+    $('bots').checked = s.bots;
+    $('bot-level').value = BOT_LEVELS.indexOf(s.botLevel);
+    $('bot-level-v').textContent = BOT_LABELS[s.botLevel];
+    $('bot-level').disabled = !s.bots;
+  }
+  for (const [id, key] of [['viewer-cap', 'viewerCap'], ['auto-restart', 'autoRestart'], ['bubbles', 'bubbles'], ['comment-boost', 'commentBoost'], ['podium-rewards', 'podiumRewards'], ['join-on-enter', 'joinOnEnter'], ['welcome-voice', 'welcomeVoice'], ['event-voice', 'eventVoice'], ['idle-voice', 'idleVoice'], ['bots', 'bots']]) {
+    $(id).onchange = (e) => send({ action: 'settings', [key]: e.target.checked });
+  }
+  $('bot-level').oninput = (e) => { $('bot-level-v').textContent = BOT_LABELS[BOT_LEVELS[e.target.value]]; };
+  $('bot-level').onchange = (e) => send({ action: 'settings', botLevel: BOT_LEVELS[e.target.value] });
+
+  // ---------- Regalos ----------
+  let giftCatalog = [];
+  function renderGiftSettings(gifts, catalog, maxCost) {
+    if (!gifts || !catalog) return;
+    giftCatalog = catalog;
+    const box = $('gift-settings');
+    if (box.children.length !== catalog.length) {
+      box.innerHTML = '';
+      for (const c of catalog) {
+        const row = document.createElement('label');
+        row.className = 'gift-row';
+        row.dataset.id = c.id;
+        row.innerHTML = '<input type="checkbox"><span class="gname"></span><input type="number" min="1" step="1" title="Coste en diamantes">';
+        row.querySelector('.gname').innerHTML = `${c.icon} ${c.name} <small>(${Math.round(c.ms / 1000)} s)</small>`;
+        const [chk, num] = row.querySelectorAll('input');
+        num.max = maxCost;
+        chk.onchange = () => send({ action: 'settings', gifts: { [c.id]: { on: chk.checked } } });
+        num.onchange = () => {
+          const v = Math.round(Number(num.value));
+          if (Number.isFinite(v) && v >= 1) send({ action: 'settings', gifts: { [c.id]: { min: v } } });
+        };
+        box.appendChild(row);
+      }
+    }
+    for (const row of box.children) {
+      const g = gifts[row.dataset.id];
+      const [chk, num] = row.querySelectorAll('input');
+      chk.checked = g.on;
+      if (document.activeElement !== num) num.value = g.min;
+      row.classList.toggle('off', !g.on);
+    }
+  }
+  $('like-giant').onchange = (e) => {
+    const v = Math.round(Number(e.target.value));
+    if (Number.isFinite(v) && v >= 0) send({ action: 'settings', likeGiant: v });
+  };
+  $('gift-defaults').onclick = () => {
+    if (!confirm('¿Volver a los regalos y costes por defecto?')) return;
+    send({ action: 'settings', gifts: Object.fromEntries(giftCatalog.map((c) => [c.id, { on: c.defaultOn, min: c.defaultMin }])) });
+  };
+  $('gift-custom-btn').onclick = (e) => {
+    send({ action: 'inject', event: 'gift', diamonds: Number($('gift-custom').value), user: $('user').value });
+    pulse(e.currentTarget);
+  };
+
+  const PHASES = { lobby: '🚦 salida', race: '🏃 carrera', results: '🏆 podio' };
+  function renderInfo(st) {
+    $('pause').textContent = st.paused ? '▶ Reanudar' : '⏸ Pausa';
+    $('pause').classList.toggle('on', st.paused);
+    const box = $('maps');
+    if (box.children.length !== mapNames.length) {
+      box.innerHTML = '';
+      mapNames.forEach((name, i) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => send({ action: 'map', index: i }); box.appendChild(b); });
+    }
+    [...box.children].forEach((b, i) => b.classList.toggle('on', i === st.mapIndex));
+    const secs = st.phase === 'lobby' ? st.countdownMs : st.phase === 'race' ? st.timeLeftMs : st.resultsLeftMs;
+    $('info').innerHTML = `Pista: <b>${mapNames[st.mapIndex] ?? ''}</b> · Fase: <b>${PHASES[st.phase]}</b>${secs != null ? ` (${Math.ceil(secs / 1000)} s)` : ''}<br>` +
+      `Corredores: <b>${st.runners}</b>${st.waiting ? ` · en espera: <b>${st.waiting}</b>` : ''} · En la meta: <b>${st.finished} / ${st.quota}</b>`;
+  }
+
+  let lastInfo = 0;
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === 'config') {
+        if (window.__serverId && msg.serverId && msg.serverId !== window.__serverId) { location.reload(); return; }
+        window.__serverId = msg.serverId;
+        $('screen-secs').textContent = Math.round(msg.race.resultsMs / 1000);
+        return;
+      }
+      if (msg.type === 'cosmetics') {
+        $('gift-buttons').innerHTML = msg.cosmetics.map((c) => `<button data-e="gift" data-d="${c.min}">${c.icon} Regalo ${c.min} 💎 · ${c.name}</button>`).join('');
+        document.querySelectorAll('#gift-buttons [data-e]').forEach(bindInject);
+        return;
+      }
+      if (msg.type === 'state') {
+        if (Date.now() - lastInfo > 300) { lastInfo = Date.now(); renderInfo(msg.state); }
+        return;
+      }
+      if (msg.type === 'settings') { renderSettings(msg.settings, msg.maps, msg.presence); renderGiftSettings(msg.settings.gifts, msg.catalog, msg.giftMaxCost); return; }
+      if (msg.type === 'audio') {
+        muted = msg.muted;
+        vol.value = Math.round(msg.volume * 100);
+        $('vol-v').textContent = vol.value + '%';
+        $('mute').textContent = muted ? '🔇 Sonido: OFF' : '🔊 Sonido: ON';
+        $('mute').classList.toggle('danger', muted);
+        return;
+      }
+      if (msg.type !== 'status') return;
+      simOn = msg.sim;
+      $('presence-state').textContent = msg.viewers != null
+        ? `👀 Espectadores en el live ahora: ${msg.viewers} · frijolitos reales: ${msg.real}`
+        : '👀 Aún no ha llegado el nº de espectadores de TikTok (sólo se aplican los tiempos).';
+      $('sim').textContent = `🧪 Simulador: ${simOn ? 'ON' : 'OFF'}`;
+      $('sim').classList.toggle('on', simOn);
+      $('bot-state').textContent = $('bots').checked ? (msg.real >= 8 ? `😴 Bots retirados: ${msg.real} personas reales corriendo.` : `🤖 Bots en pista (${msg.real} personas reales).`) : '';
+      const s = msg.source;
+      const el = $('status');
+      el.innerHTML = '';
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + s.status;
+      el.append(dot, s.mode === 'sim' ? 'Modo simulador (sin TikTok)' : `${s.status} — ${s.detail ?? ''}`);
+      $('voice').textContent = msg.voice ?? '';
+    };
+    ws.onclose = () => { $('status').textContent = '⚠ Servidor desconectado'; setTimeout(connect, 1500); };
+  }
+  connect();
+</script>
+</body>
+</html>
