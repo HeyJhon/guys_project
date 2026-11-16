@@ -39,8 +39,14 @@ En el panel de control, en la sección **Regalos**, puedes activar o quitar cada
 
 Los bots nunca regalan.
 
+**Bienvenida por voz:** cuando alguien nuevo entra al live, la voz dice *"usuario entró a la carrera"*. El juego tiene prioridad sobre las bienvenidas:
+- Solo se saluda con la voz libre (los agradecimientos de regalos van antes) y tras 3 s sin actividad, con 2 s entre saludos.
+- Con mucha interacción (15 o más en 10 s) no se saluda a nadie.
+- Con una avalancha de entradas (8 o más en 10 s) tampoco, y la cola de saludos se vacía.
+- Se apaga en el panel (`welcomeVoice`) y los números están en `VOICE` (`src/config.js`).
+
 ## Cómo es una partida
-1. **Salida (9 s):** la cámara mira a los frijolitos de frente. Quien entra al live aparece aquí. Al final, cuenta atrás "3, 2, 1, ¡YA!".
+1. **Salida (20 s):** la cámara mira a los frijolitos de frente. Quien entra al live aparece aquí. Al final, cuenta atrás "3, 2, 1, ¡YA!".
 2. **Carrera:** la cámara sigue al grupo de cabeza.
    - Quien cae al mar reaparece en su último checkpoint. No hay eliminados: en un live la gente entra y sale.
    - Quien entra a mitad de carrera sale desde la salida.
@@ -105,7 +111,7 @@ Añade una fuente **Navegador** con la URL `http://localhost:3000/` y tamaño **
 
 Parámetros de la URL:
 
-**Pantalla:** las interacciones están en los laterales, grandes y con un contador en vivo: 👋 Entra al live y ❤️ Likes a la izquierda; 💬 Comenta y 🔗 Comparte a la derecha. Los regalos van en una barra abajo.
+**Pantalla:** las interacciones están en los laterales, grandes y con un contador en vivo: 👋 Entra al live y ❤️ Likes a la izquierda; 💬 Acelera y 🔗 Comparte a la derecha. Los regalos van en una barra abajo.
 
 | Parámetro | Qué hace |
 |---|---|
