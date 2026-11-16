@@ -96,6 +96,7 @@ export function normalizeSettings(raw = {}) {
     viewerCap: raw.viewerCap !== false,      // quitar frijolitos si hay más que espectadores reales en el live
     commentBoost: raw.commentBoost !== false, // comentar = acelerón pequeño
     podiumRewards: raw.podiumRewards !== false, // corona / globo / destellos para el podio
+    showRanking: raw.showRanking !== false,  // mostrar en el overlay el top 5 histórico de ganadores
     gifts: normalizeGifts(raw.gifts),        // efectos de regalo: activo y coste en diamantes
     likeGiant: normalizeLikeGiant(raw.likeGiant), // likes para volverse Gigante (0 = nunca)
   };

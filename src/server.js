@@ -100,7 +100,7 @@ function onGameEffect(effect) {
     case 'gift': thank(effect.user); break;
     case 'results': {
       statsDirty = true;
-      broadcast({ type: 'ranking', ranking: game.topWinners(5) }); // el top 5 de ganadores ya incluye esta carrera
+      sendRanking(broadcast); // el top 5 de ganadores ya incluye esta carrera
       const w = effect.podium?.[0];
       if (voice && w) speakText(fill(VOICE.winPhrase, { name: speakableName(w.name), map: effect.mapName }));
       break;
@@ -235,7 +235,7 @@ const sendSettings = (target) => target({
   catalog: COSMETICS.map(({ id, name, icon, ms, min, on }) => ({ id, name, icon, ms, defaultMin: min, defaultOn: on !== false })), giftMaxCost: GIFT_MAX_COST,
 });
 // Efectos de regalo activos (con su coste ajustado) para la barra del overlay y los botones de prueba.
-const sendRanking = (target) => target({ type: 'ranking', ranking: game.topWinners(5) });
+const sendRanking = (target) => target({ type: 'ranking', ranking: game.topWinners(5), show: game.settings.showRanking });
 const sendCosmetics = (target) => target({ type: 'cosmetics', cosmetics: activeCosmetics(game.settings.gifts), likeGiant: game.settings.likeGiant });
 
 wss.on('connection', (ws, req) => {
@@ -264,12 +264,13 @@ wss.on('connection', (ws, req) => {
           welcomeVoice: msg.welcomeVoice, idleVoice: msg.idleVoice, eventVoice: msg.eventVoice,
           bots: msg.bots, botLevel: msg.botLevel,
           visitorMin: msg.visitorMin, idleMin: msg.idleMin, viewerCap: msg.viewerCap,
-          gifts: msg.gifts, likeGiant: msg.likeGiant, commentBoost: msg.commentBoost, podiumRewards: msg.podiumRewards,
+          gifts: msg.gifts, likeGiant: msg.likeGiant, commentBoost: msg.commentBoost, podiumRewards: msg.podiumRewards, showRanking: msg.showRanking,
         });
         writeJson(SETTINGS_FILE, s);
         console.log(`[partida] reinicio: ${s.autoRestart ? 'automático' : 'manual'} · globitos: ${s.bubbles ? 'sí' : 'no'} · bots: ${s.bots ? s.botLevel : 'no'}`);
         sendSettings(broadcast);
         if (msg.gifts || msg.likeGiant !== undefined) sendCosmetics(broadcast);
+        if (msg.showRanking !== undefined) sendRanking(broadcast); // el overlay lo muestra u oculta al momento
         broadcast(statusMsg());
         break;
       }

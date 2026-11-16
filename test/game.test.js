@@ -375,6 +375,13 @@ test('nextRaceMs: cuenta atrás de la salida (el aviso no sale en carrera ni en 
   assert.ok(game.snapshot().nextRaceMs > RACE.lobbyMs - 500);
 });
 
+test('showRanking: activo por defecto y se puede cambiar', () => {
+  const { game } = setup();
+  assert.equal(game.settings.showRanking, true);
+  assert.equal(game.setSettings({ showRanking: false }).showRanking, false);
+  assert.equal(game.setSettings({ showRanking: true }).showRanking, true);
+});
+
 test('topWinners: los 5 que más han ganado, de más a menos (empates por nombre)', () => {
   const crowns = { '@f': 1, '@b': 5, '@c': 5, '@a': 9, '@e': 2, '@d': 3, '@cero': 0 };
   const { game } = setup({ stats: { races: 30, crowns } });

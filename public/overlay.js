@@ -142,8 +142,8 @@ function toast(icon, title, sub = '', cls = '', ms = 3800) {
 }
 
 const MEDALS = ['🥇', '🥈', '🥉', '4', '5'];
-function renderRanking(list) {
-  const rows = showRanking ? list.slice(0, 5) : [];
+function renderRanking(list, show = true) {
+  const rows = showRanking && show ? list.slice(0, 5) : []; // ?top=0 lo quita siempre; el panel lo muestra u oculta
   setClass('#ranking', 'hidden', !rows.length);
   setHtml('#rk-list', rows.map((r, i) => `<div class="rk${i === 0 ? ' first' : ''}"><div class="rk-nm">${MEDALS[i]} ${esc(r.name)}</div><div class="rk-w">👑 ${r.wins}</div></div>`).join(''));
 }
@@ -597,7 +597,7 @@ function connect() {
         renderGiftCards();
         break;
       case 'players': onPlayers(msg.players); break;
-      case 'ranking': renderRanking(msg.ranking ?? []); break;
+      case 'ranking': renderRanking(msg.ranking ?? [], msg.show !== false); break;
       case 'state': onState(msg.state); break;
       case 'effect': onEffect(msg.effect); break;
       case 'sound': play(msg.name); break;

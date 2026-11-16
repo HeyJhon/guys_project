@@ -59,6 +59,7 @@
     <div id="idle-min"></div>
     <label class="hint row"><input id="viewer-cap" type="checkbox"> Si hay más frijolitos que espectadores en el live, quitar los que sobran (primero los que nunca interactuaron)</label>
     <div class="hint" id="presence-state" style="margin-bottom:8px"></div>
+    <label class="hint row"><input id="show-ranking" type="checkbox"> 🏆 Mostrar en el overlay el top 5 histórico de ganadores (encima de la barra de regalos)</label>
     <label class="hint row"><input id="podium-rewards" type="checkbox"> 🏆 Premios del podio: 👑 corona al 1.º, 🎈 globo al 2.º y ✨ destellos al 3.º</label>
     <label class="hint row"><input id="auto-restart" type="checkbox"> Reinicio automático (siguiente pista <span id="screen-secs">9</span> s después del podio)</label>
     <div class="hint" style="margin:8px 0 4px">Voz automática</div>
@@ -169,6 +170,7 @@
     $('bubbles').checked = s.bubbles;
     $('comment-boost').checked = s.commentBoost;
     $('podium-rewards').checked = s.podiumRewards;
+    $('show-ranking').checked = s.showRanking;
     $('join-on-enter').checked = s.joinOnEnter;
     $('welcome-voice').checked = s.welcomeVoice;
     $('event-voice').checked = s.eventVoice;
@@ -178,7 +180,7 @@
     $('bot-level-v').textContent = BOT_LABELS[s.botLevel];
     $('bot-level').disabled = !s.bots;
   }
-  for (const [id, key] of [['viewer-cap', 'viewerCap'], ['auto-restart', 'autoRestart'], ['bubbles', 'bubbles'], ['comment-boost', 'commentBoost'], ['podium-rewards', 'podiumRewards'], ['join-on-enter', 'joinOnEnter'], ['welcome-voice', 'welcomeVoice'], ['event-voice', 'eventVoice'], ['idle-voice', 'idleVoice'], ['bots', 'bots']]) {
+  for (const [id, key] of [['viewer-cap', 'viewerCap'], ['auto-restart', 'autoRestart'], ['bubbles', 'bubbles'], ['comment-boost', 'commentBoost'], ['podium-rewards', 'podiumRewards'], ['show-ranking', 'showRanking'], ['join-on-enter', 'joinOnEnter'], ['welcome-voice', 'welcomeVoice'], ['event-voice', 'eventVoice'], ['idle-voice', 'idleVoice'], ['bots', 'bots']]) {
     $(id).onchange = (e) => send({ action: 'settings', [key]: e.target.checked });
   }
   $('bot-level').oninput = (e) => { $('bot-level-v').textContent = BOT_LABELS[BOT_LEVELS[e.target.value]]; };

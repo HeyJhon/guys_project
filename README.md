@@ -52,7 +52,7 @@ Los bots nunca regalan.
    - Quien entra a mitad de carrera sale desde la salida.
    - La carrera acaba cuando cruza la meta el 40 % de los corredores (mínimo 1, máximo 8), o a los 100 s.
 3. **Podio (9 s):** los 3 primeros suben a un podio 3D a celebrar, y el ganador gana una 👑 corona. Las coronas se guardan en `data/stats.json`.
-   - Justo encima de la barra de regalos hay un **Top 5 de quienes más carreras han ganado** (con su 👑 y el número de victorias). Sale de las coronas de `data/stats.json`, se actualiza al terminar cada carrera y se oculta mientras no haya ganadores. Con `&top=0` en la URL no se muestra. "Borrar ranking de coronas" del panel lo vacía.
+   - Justo encima de la barra de regalos hay un **Top 5 de quienes más carreras han ganado** (con su 👑 y el número de victorias). Sale de las coronas de `data/stats.json`, se actualiza al terminar cada carrera y se oculta mientras no haya ganadores. Se muestra u oculta al momento desde el panel de control (opción "top 5 histórico de ganadores", activa por defecto) y con `&top=0` en la URL no se muestra nunca. "Borrar ranking de coronas" del panel lo vacía.
    - Cuando se forma la salida de la siguiente carrera aparece un aviso dorado, **"¡PRÓXIMA CARRERA EN! N segundos"**, encima del título de la pista y entre las cards laterales. Cuenta atrás hasta los últimos 3 s, donde toma el centro el "3, 2, 1". No sale durante el podio, la carrera, ni si no hay nadie esperando.
 4. Siguiente pista. Hay tres y se van turnando:
 
