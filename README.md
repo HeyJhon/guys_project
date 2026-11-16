@@ -52,6 +52,7 @@ Los bots nunca regalan.
    - Quien entra a mitad de carrera sale desde la salida.
    - La carrera acaba cuando cruza la meta el 40 % de los corredores (mínimo 1, máximo 8), o a los 100 s.
 3. **Podio (9 s):** los 3 primeros suben a un podio 3D a celebrar, y el ganador gana una 👑 corona. Las coronas se guardan en `data/stats.json`.
+   - Justo encima de la barra de regalos hay un **Top 5 de quienes más carreras han ganado** (con su 👑 y el número de victorias). Sale de las coronas de `data/stats.json`, se actualiza al terminar cada carrera y se oculta mientras no haya ganadores. Con `&top=0` en la URL no se muestra. "Borrar ranking de coronas" del panel lo vacía.
    - Cuando se forma la salida de la siguiente carrera aparece un aviso dorado, **"¡PRÓXIMA CARRERA EN! N segundos"**, encima del título de la pista y entre las cards laterales. Cuenta atrás hasta los últimos 3 s, donde toma el centro el "3, 2, 1". No sale durante el podio, la carrera, ni si no hay nadie esperando.
 4. Siguiente pista. Hay tres y se van turnando:
 
@@ -122,6 +123,7 @@ Parámetros de la URL:
 | `&gifts=0` | Sin la barra de regalos de abajo |
 | `&sound=0` | Sin sonido |
 | `&quality=low` | Sin sombras ni antialiasing, para PCs modestos |
+| `&top=0` | Sin el top 5 de ganadores de encima de la barra de regalos |
 | `&fps=60` | El 3D se dibuja a 30 fps por defecto (TikTok emite a 30, y así gasta la mitad de GPU). Con esto vuelve a 60 |
 | `&scale=0.75` | Dibuja el 3D a menor resolución (de 0.5 a 1) y lo estira: mucho menos trabajo para la gráfica. El HUD y los nombres siguen nítidos |
 

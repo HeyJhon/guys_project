@@ -437,6 +437,15 @@ export class Game {
 
   resetStats() { this.stats = { races: 0, crowns: {} }; }
 
+  /** Los que más carreras han ganado: [{ name, wins }], de más a menos (empates por nombre). */
+  topWinners(n = 5) {
+    return Object.entries(this.stats.crowns ?? {})
+      .filter(([, wins]) => wins > 0)
+      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+      .slice(0, n)
+      .map(([name, wins]) => ({ name, wins }));
+  }
+
   // ---------- Bucle ----------
 
   tick() {

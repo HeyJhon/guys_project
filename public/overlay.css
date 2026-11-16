@@ -113,6 +113,17 @@ body.transparent { background: transparent; }
 #fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .fly-heart { position: absolute; left: 0; top: 0; font-size: 62px; line-height: 1; will-change: transform; filter: drop-shadow(0 4px 6px rgba(255, 60, 120, .45)); }
 
+/* Top 5 de ganadores: justo encima de la barra de regalos (los avisos suben para no taparlo) */
+#ranking { position: absolute; left: 14px; right: 14px; bottom: 286px; padding: 8px 10px 10px; border-radius: 30px; background: rgba(255, 250, 245, 0.78); box-shadow: var(--shadow); text-align: center; pointer-events: none; }
+#giftbar.empty ~ #ranking { bottom: 20px; }
+#rk-title { font-size: 21px; letter-spacing: .5px; color: #7b6f8f; margin-bottom: 6px; }
+#rk-list { display: flex; justify-content: center; gap: 8px; }
+.rk { flex: 1 1 0; max-width: 200px; min-width: 0; padding: 6px 8px 6px; border-radius: 20px; background: #fff; border: 3px solid #ffe0ef; }
+.rk.first { background: linear-gradient(160deg, #fff6d6, #ffe0f0); border-color: #ffd34d; }
+.rk .rk-nm { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk .rk-w { font-size: 24px; color: #ff5d8f; line-height: 1.1; }
+#ranking:not(.hidden) ~ #toasts { bottom: 405px; }
+#giftbar.empty ~ #ranking:not(.hidden) ~ #toasts { bottom: 140px; }
 #toasts { position: absolute; left: 0; right: 0; bottom: 290px; display: flex; flex-direction: column-reverse; align-items: center; gap: 10px; pointer-events: none; }
 .toast {
   display: flex; align-items: center; gap: 14px; padding: 10px 30px 10px 10px; border-radius: 50px;

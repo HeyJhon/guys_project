@@ -374,3 +374,14 @@ test('nextRaceMs: cuenta atrás de la salida (el aviso no sale en carrera ni en 
   assert.equal(game.phase, 'lobby');                         // la salida de la siguiente carrera
   assert.ok(game.snapshot().nextRaceMs > RACE.lobbyMs - 500);
 });
+
+test('topWinners: los 5 que más han ganado, de más a menos (empates por nombre)', () => {
+  const crowns = { '@f': 1, '@b': 5, '@c': 5, '@a': 9, '@e': 2, '@d': 3, '@cero': 0 };
+  const { game } = setup({ stats: { races: 30, crowns } });
+  assert.deepEqual(game.topWinners(5), [
+    { name: '@a', wins: 9 }, { name: '@b', wins: 5 }, { name: '@c', wins: 5 }, { name: '@d', wins: 3 }, { name: '@e', wins: 2 },
+  ]);
+  assert.equal(game.topWinners(2).length, 2);
+  game.resetStats();
+  assert.deepEqual(game.topWinners(5), []);
+});
