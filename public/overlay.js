@@ -197,9 +197,9 @@ function renderHud(st) {
     setClass('#center', 'hidden', true);
     lastCount = null;
   }
-  // Aviso de la próxima carrera (hasta que la cuenta atrás de 3 s toma el centro)
+  // Aviso de la próxima carrera: sólo mientras se forma la salida (no durante el podio), hasta que la cuenta atrás de 3 s toma el centro
   const nr = st.nextRaceMs;
-  const showNext = typeof nr === 'number' && nr > 3000 && (st.phase === 'results' || st.phase === 'lobby');
+  const showNext = typeof nr === 'number' && nr > 3000 && st.phase === 'lobby';
   setClass('#next-race', 'hidden', !showNext);
   if (showNext) {
     const secs = Math.ceil(nr / 1000);

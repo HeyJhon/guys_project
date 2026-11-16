@@ -214,16 +214,13 @@ export class Game {
   }
 
   /**
-   * Cuánto falta para que EMPIECE la siguiente carrera, para el aviso "Próxima carrera en N segundos":
-   * en el podio es lo que queda de podio más la salida; en la salida, la cuenta atrás. null si no
-   * se sabe (en carrera, reinicio manual o sin corredores esperando).
+   * Cuánto falta para que EMPIECE la siguiente carrera, para el aviso "Próxima carrera en N segundos".
+   * Sólo mientras se forma la salida (no durante el podio): es la cuenta atrás de la salida.
+   * null si no corre (podio, carrera, o salida sin corredores).
    */
   nextRaceMs() {
-    if (this.phase === 'lobby') return this.race.beans.size ? Math.max(0, RACE.lobbyMs - (this.now() - this.phaseAt)) : null;
-    if (this.phase === 'results' && this.settings.autoRestart && this.race.beans.size) {
-      return Math.max(0, RACE.resultsMs - (this.now() - this.phaseAt)) + RACE.lobbyMs;
-    }
-    return null;
+    if (this.phase !== 'lobby' || !this.race.beans.size) return null;
+    return Math.max(0, RACE.lobbyMs - (this.now() - this.phaseAt));
   }
 
   /** Nº de espectadores que reportó TikTok (null si el dato es viejo o aún no ha llegado). */

@@ -52,7 +52,7 @@ Los bots nunca regalan.
    - Quien entra a mitad de carrera sale desde la salida.
    - La carrera acaba cuando cruza la meta el 40 % de los corredores (mínimo 1, máximo 8), o a los 100 s.
 3. **Podio (9 s):** los 3 primeros suben a un podio 3D a celebrar, y el ganador gana una 👑 corona. Las coronas se guardan en `data/stats.json`.
-   - Al terminar la carrera aparece un aviso grande y dorado, **"¡PRÓXIMA CARRERA EN! N segundos"**, que cuenta atrás durante el podio y la salida (para quien espera la siguiente) y deja paso al "3, 2, 1" al final. No sale con el reinicio manual ni si no hay nadie esperando.
+   - Cuando se forma la salida de la siguiente carrera aparece un aviso dorado, **"¡PRÓXIMA CARRERA EN! N segundos"**, encima del título de la pista y entre las cards laterales. Cuenta atrás hasta los últimos 3 s, donde toma el centro el "3, 2, 1". No sale durante el podio, la carrera, ni si no hay nadie esperando.
 4. Siguiente pista. Hay tres y se van turnando:
 
 | Pista | Obstáculos |
