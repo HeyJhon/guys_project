@@ -18,7 +18,7 @@ Likes, compartidos, follows y regalos **nunca dan ventaja**: ni velocidad, ni pr
 | Interacción | Qué pasa |
 |---|---|
 | 👋 **Entrar al live** | Tu frijolito aparece en la salida con un color, estampado y sombrero propios. Siempre son los mismos para ti, porque salen de tu id |
-| ❤️ **Likes** | Sale un corazón del botón ❤️ del lateral y vuela hasta tu frijolito. Cuando le llega, da un salto bien visible (más alto con más likes), gira y brilla. Al juntar los likes que marques en el panel (por defecto **10**; 0 = nunca) se vuelve 🫧 **Gigante** 10 s. En la barra de abajo hay una tarjeta "❤️ N · Gigante" con ese número |
+| ❤️ **Likes** | Con tu **primer like** sale un corazón del botón ❤️ del lateral y vuela hasta tu frijolito: cuando le llega, da un salto bien visible, gira y brilla. Después el corazón queda en suspenso (los likes sólo suman en el contador, para no gastar recursos animando cada uno) y vuelve a salir al completar los likes del Gigante. Al juntar los likes que marques en el panel (por defecto **10**; 0 = nunca) se vuelve 🫧 **Gigante** 10 s. En la barra de abajo hay una tarjeta "❤️ N · Gigante" con ese número |
 | 💬 **Comentario** | Tu frijolito acelera un poco (💨 estela azul) y tu texto aparece unos segundos en un **globito negro con letras blancas** sobre tu frijolito, y lo sigue mientras corre |
 | 🔗 **Compartir** | Explosión de confeti sobre tu frijolito y aviso abajo |
 | 💖 **Seguir** | Lluvia de corazones y aviso |
@@ -115,6 +115,8 @@ Parámetros de la URL:
 | `&gifts=0` | Sin la barra de regalos de abajo |
 | `&sound=0` | Sin sonido |
 | `&quality=low` | Sin sombras ni antialiasing, para PCs modestos |
+| `&fps=60` | El 3D se dibuja a 30 fps por defecto (TikTok emite a 30, y así gasta la mitad de GPU). Con esto vuelve a 60 |
+| `&scale=0.75` | Dibuja el 3D a menor resolución (de 0.5 a 1) y lo estira: mucho menos trabajo para la gráfica. El HUD y los nombres siguen nítidos |
 
 ## Cómo está hecho
 - `public/shared/maps.js`: las pistas y obstáculos.
@@ -124,7 +126,10 @@ Parámetros de la URL:
   - Corren solos con velocidad y reflejos sorteados en cada carrera.
   - Esquivan los bordes mirando hacia delante, apuntan a las plataformas y saltan las barras giratorias, a veces con buen tino y a veces sin él.
 - `src/game.js`: jugadores, fases, efectos cosméticos, bots y limpieza de comentarios.
-- `src/server.js`: simula a 20 Hz y envía posiciones compactas. El overlay las interpola a 60 fps.
+- `src/server.js`: simula a 20 Hz y envía posiciones compactas. El overlay las interpola al dibujar.
+  - Mientras nada se mueve (salida, podio, pausa) el estado se envía sólo 5 veces por segundo, o al instante si cambia algo.
+  - El panel de control recibe un resumen sin posiciones, y si no hay nadie conectado no se envía (ni se calcula) nada.
+  - Cada mensaje va sólo a quien lo usa: los efectos al overlay, los ajustes al panel.
 - `public/world.js`, `beans.js`, `particles.js`, `overlay.js`: escena 3D, frijolitos, partículas, cámara, etiquetas y globitos.
 - **Three.js** se sirve en local desde `node_modules`, sin CDN ni internet. Los sonidos se sintetizan con Web Audio.
 

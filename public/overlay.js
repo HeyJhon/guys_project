@@ -1,9 +1,10 @@
 // Overlay "Gomi Rush": recibe el estado del servidor y dibuja la carrera en 3D (Three.js).
 // Parámetros de URL: ?bg=transparent  ?names=0 (sin etiquetas)  ?bubbles=0  ?acts=0 (laterales)  ?gifts=0 (barra de regalos)  ?sound=0  ?quality=low
+//                    ?fps=60 (por defecto 30)  ?scale=0.75 (resolución del 3D, 0.5-1)
 import * as THREE from 'three';
 import { MAPS } from '/shared/maps.js';
 import { World } from '/world.js';
-import { makeBean, setCosmetic, animateBean, likeReact } from '/beans.js';
+import { makeBean, setCosmetic, animateBean, likeReact, disposeBean } from '/beans.js';
 import { Particles } from '/particles.js';
 import { play, speak, setVolume, setEnabled, isBlocked, unlock } from '/sounds.js';
 
@@ -12,6 +13,10 @@ const params = new URLSearchParams(location.search);
 const showNames = params.get('names') !== '0';
 const showBubbles = params.get('bubbles') !== '0';
 const lowQuality = params.get('quality') === 'low';
+// TikTok emite a 30 fps: dibujar a 60 gasta el doble de GPU sin que se vea en el live.
+const fpsCap = Math.max(10, Math.min(60, Number(params.get('fps')) || 30));
+// Resolución interna del 3D (el HUD siempre va a 1080x1920): 0.75 = 44 % menos píxeles.
+const renderScale = Math.max(0.5, Math.min(1, Number(params.get('scale')) || 1));
 if (params.get('acts') === '0' || params.get('howto') === '0') { $('#left').classList.add('hidden'); $('#right').classList.add('hidden'); }
 if (params.get('gifts') === '0') $('#giftbar').classList.add('hidden');
 const transparent = params.get('bg') === 'transparent';
@@ -32,7 +37,7 @@ setTimeout(checkAudio, 500);
 // ---------- Three.js ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: !lowQuality, alpha: transparent });
 renderer.setPixelRatio(1);
-renderer.setSize(1080, 1920, false);
+renderer.setSize(Math.round(1080 * renderScale), Math.round(1920 * renderScale), false); // el CSS lo estira a 1080x1920
 renderer.shadowMap.enabled = !lowQuality;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -44,13 +49,13 @@ const camera = new THREE.PerspectiveCamera(52, 1080 / 1920, 0.5, 400);
 scene.add(new THREE.HemisphereLight('#fff4fb', '#ffd0e4', 1.6));
 const sun = new THREE.DirectionalLight('#ffffff', 2.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024); // 4 veces menos píxeles de sombra que 2048 (con PCF apenas se nota)
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 
 const world = new World(scene);
-const particles = new Particles(scene);
+const particles = new Particles(scene, renderScale);
 const W = (z) => -z;
 
 // ---------- Estado ----------
@@ -67,6 +72,17 @@ const now = () => performance.now() / 1000;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const restartAnim = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+// El estado llega 20 veces por segundo, pero el HUD casi nunca cambia: sólo se toca el DOM si el valor es otro.
+// (Estos elementos se escriben únicamente a través de estas funciones, así la caché siempre es fiel.)
+const els = new Map();
+const el$ = (s) => { let e = els.get(s); if (!e) { e = $(s); els.set(s, e); } return e; };
+const domLast = new Map();
+const changed = (key, v) => { if (domLast.get(key) === v) return false; domLast.set(key, v); return true; };
+const setText = (s, v) => { if (changed(s + '|t', v)) el$(s).textContent = v; };
+const setHtml = (s, v) => { if (changed(s + '|h', v)) el$(s).innerHTML = v; };
+const setStyle = (s, prop, v) => { if (changed(s + '|s|' + prop, v)) el$(s).style[prop] = v; };
+const setClass = (s, cls, on) => { if (changed(s + '|c|' + cls, on)) el$(s).classList.toggle(cls, on); };
 
 // ---------- Frijolitos ----------
 function beanFor(n) {
@@ -94,6 +110,7 @@ function removeBean(n, poof = true) {
   if (!b) return;
   if (poof && b.cur) particles.spawn(b.cur.x, b.cur.y + 1, W(b.cur.z), { n: 20, colors: ['#ffffff', '#ffd6e8'], speed: 3, up: 1, gravity: 0 });
   scene.remove(b.mesh);
+  disposeBean(b.mesh);
   b.tag?.remove();
   beans.delete(n);
 }
@@ -132,68 +149,68 @@ function renderGiftCards() {
 }
 
 function renderLeaders(st) {
-  $('#leaders').innerHTML = st.top.map((n, i) => {
+  setHtml('#leaders', st.top.map((n, i) => {
     const p = players.get(n);
     return `<div class="leader"><div class="pos">${i + 1}</div><div class="col" style="background:${p?.color ?? '#ccc'}"></div><div class="nm">${esc(p?.name ?? '…')}</div></div>`;
-  }).join('');
+  }).join(''));
 }
 
 let lastCount = null;
 function renderHud(st) {
   const map = MAPS[st.mapIndex];
-  $('#map-name').textContent = map.name;
-  $('#map-sub').textContent = st.phase === 'race' || st.phase === 'results'
+  setText('#map-name', map.name);
+  setText('#map-sub', st.phase === 'race' || st.phase === 'results'
     ? `${st.finished} / ${st.quota} en la meta`
-    : `${st.runners} corredor${st.runners === 1 ? '' : 'es'} en la salida`;
-  const k = Math.max(0, Math.min(1, st.leaderZ / map.length));
-  $('#bar-fill').style.width = `${k * 100}%`;
-  $('#bar-head').style.left = `${k * 100}%`;
-  $('#bar-head').style.background = players.get(st.top[0])?.color ?? '#c7b8ff';
-  $('#runners').textContent = `👥 ${st.runners}${st.waiting ? ` · ⏳ ${st.waiting}` : ''}`;
-  $('#paused').classList.toggle('hidden', !st.paused);
-  $('#pause').classList.toggle('on', st.paused);
+    : `${st.runners} corredor${st.runners === 1 ? '' : 'es'} en la salida`);
+  const pct = `${(Math.max(0, Math.min(1, st.leaderZ / map.length)) * 100).toFixed(1)}%`;
+  setStyle('#bar-fill', 'width', pct);
+  setStyle('#bar-head', 'left', pct);
+  setStyle('#bar-head', 'background', players.get(st.top[0])?.color ?? '#c7b8ff');
+  setText('#runners', `👥 ${st.runners}${st.waiting ? ` · ⏳ ${st.waiting}` : ''}`);
+  setClass('#paused', 'hidden', !st.paused);
+  setClass('#pause', 'on', !!st.paused);
+  if (typeof st.likes === 'number' && st.likes !== counts.like) bump('like', st.likes - counts.like);
   renderLeaders(st);
 
   // Centro: presentación de la pista, cuenta atrás, ¡YA!
-  const center = $('#center');
   if (st.phase === 'lobby') {
-    center.classList.remove('hidden');
-    $('#center-title').textContent = map.name;
+    setClass('#center', 'hidden', false);
+    setText('#center-title', map.name);
     if (!st.runners) {
-      $('#center-sub').textContent = 'Esperando corredores… ¡entra al live para correr!';
-      $('#center-count').textContent = '';
+      setText('#center-sub', 'Esperando corredores… ¡entra al live para correr!');
+      setText('#center-count', '');
     } else {
       const secs = Math.ceil(st.countdownMs / 1000);
-      $('#center-sub').textContent = secs > 3 ? '¡Entra al live y tu frijolito sale a correr!' : '¡Preparados!';
+      setText('#center-sub', secs > 3 ? '¡Entra al live y tu frijolito sale a correr!' : '¡Preparados!');
       const txt = secs <= 3 ? String(secs) : '';
       if (txt !== lastCount) {
         lastCount = txt;
-        $('#center-count').textContent = txt;
-        if (txt) { restartAnim($('#center-count'), 'pop'); play('countdown'); }
+        setText('#center-count', txt);
+        if (txt) { restartAnim(el$('#center-count'), 'pop'); play('countdown'); }
       }
     }
   } else if (st.phase === 'race' && st.t < 1.2) {
-    center.classList.remove('hidden');
-    $('#center-sub').textContent = '';
-    if (lastCount !== 'go') { lastCount = 'go'; $('#center-count').textContent = '¡YA!'; restartAnim($('#center-count'), 'pop'); }
+    setClass('#center', 'hidden', false);
+    setText('#center-sub', '');
+    if (lastCount !== 'go') { lastCount = 'go'; setText('#center-count', '¡YA!'); restartAnim(el$('#center-count'), 'pop'); }
   } else {
-    center.classList.add('hidden');
+    setClass('#center', 'hidden', true);
     lastCount = null;
   }
   // Podio
-  $('#podium').classList.toggle('hidden', st.phase !== 'results');
+  setClass('#podium', 'hidden', st.phase !== 'results');
   if (st.phase === 'results') {
     renderPodium(st.podium ?? [], map.name); // también si el overlay se recarga en el podio
     const secs = st.resultsLeftMs !== null ? Math.ceil(st.resultsLeftMs / 1000) : null;
-    $('#pod-next').textContent = secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name} en ${secs}…` : 'Esperando al streamer…';
+    setText('#pod-next', secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name} en ${secs}…` : 'Esperando al streamer…');
   }
 }
 
 function renderPodium(podium, mapName) {
-  $('#pod-map').textContent = mapName;
+  setText('#pod-map', mapName);
   const win = podium[0];
-  $('#pod-win').textContent = win ? `¡Ganó ${win.name}!` : '¡Carrera terminada!';
-  $('#pod-list').innerHTML = podium.map((p, i) => `<div class="pl"><b>${['🥇', '🥈', '🥉'][i]}</b><i style="background:${players.get(p.n)?.color ?? '#ccc'}"></i><span>${esc(p.name)}</span>${p.reward ? `<em title="${esc(p.reward.name)}">${p.reward.icon}</em>` : ''}</div>`).join('');
+  setText('#pod-win', win ? `¡Ganó ${win.name}!` : '¡Carrera terminada!');
+  setHtml('#pod-list', podium.map((p, i) => `<div class="pl"><b>${['🥇', '🥈', '🥉'][i]}</b><i style="background:${players.get(p.n)?.color ?? '#ccc'}"></i><span>${esc(p.name)}</span>${p.reward ? `<em title="${esc(p.reward.name)}">${p.reward.icon}</em>` : ''}</div>`).join(''));
 }
 
 // ---------- Tarjetas de interacción (laterales) ----------
@@ -216,18 +233,25 @@ function stagePoint(el) {
 // Corazones que salen del botón de likes y vuelan hasta el frijolito: al llegar, salta.
 let hearts = [];
 const MAX_HEARTS = 30;
-function sendHearts(n, count) {
+const heartPool = []; // elementos ❤️ ya creados, listos para volver a usarse
+let heartFrom = null; // posición del botón de likes (sólo cambia si cambia el tamaño de la ventana)
+addEventListener('resize', () => { heartFrom = null; });
+function freeHeart(h) { h.el.style.opacity = '0'; heartPool.push(h.el); }
+function sendHearts(n, count, shots = 1) {
   const b = beans.get(n);
   if (!b) return;
-  const shots = Math.min(3, Math.ceil(count / 5));
   const likeIc = $('#act-like .ic');
   if (hearts.length >= MAX_HEARTS || $('#left').classList.contains('hidden') || !likeIc) { heartArrive(n, count); return; } // demasiados: reacción directa
-  const from = stagePoint(likeIc);
+  const from = heartFrom ?? (heartFrom = stagePoint(likeIc));
   for (let i = 0; i < shots; i++) {
-    const el = document.createElement('div');
-    el.className = 'fly-heart';
-    el.textContent = '❤️';
-    $('#fx').appendChild(el);
+    let el = heartPool.pop();
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'fly-heart';
+      el.textContent = '❤️';
+      el.style.opacity = '0';
+      el$('#fx').appendChild(el);
+    }
     hearts.push({ el, n, count: i === shots - 1 ? count : 0, from, start: now() + i * 0.12, dur: 0.7 + Math.random() * 0.15, bend: (Math.random() - 0.5) * 300, last: null });
   }
 }
@@ -240,6 +264,7 @@ function heartArrive(n, count) {
   if (throttle('like', 120)) play('boing');
 }
 function updateHearts() {
+  if (!hearts.length) return;
   const t = now();
   hearts = hearts.filter((h) => {
     const b = beans.get(h.n);
@@ -249,12 +274,12 @@ function updateHearts() {
       tmp.project(camera);
       if (tmp.z < 1) target = { x: (tmp.x * 0.5 + 0.5) * 1080, y: (-tmp.y * 0.5 + 0.5) * 1920 };
     }
-    if (!target) { h.el.remove(); return false; }
+    if (!target) { freeHeart(h); return false; }
     h.last = target;
     const k = (t - h.start) / h.dur;
-    if (k < 0) { h.el.style.opacity = '0'; return true; }
+    if (k < 0) return true; // aún no sale (sigue oculto)
     if (k >= 1) {
-      h.el.remove();
+      freeHeart(h);
       if (h.count) heartArrive(h.n, h.count);
       else { const bb = beans.get(h.n); if (bb) likeReact(bb.mesh, 1); }
       return false;
@@ -335,7 +360,7 @@ function onEffect(e) {
       break;
     case 'leave': removeBean(e.n, true); break;
     case 'like':
-      bump('like', e.count);
+      // Llega sólo el primer like de cada persona (o uno cada pocos segundos): el resto va en st.likes
       if (b) sendHearts(e.n, e.count); // el frijolito salta cuando le llega el corazón
       break;
     case 'boost':
@@ -364,6 +389,7 @@ function onEffect(e) {
       const lc = document.querySelector('.gift[data-c="likeGiant"]');
       if (lc) restartAnim(lc, 'flash');
       toast(e.icon, e.user, `¡${e.likes} likes! ${e.cosmeticName}`, '', 3500);
+      if (b) sendHearts(e.n, e.likes, 3); // vuelve el corazón al completar los likes
       if (at) {
         particles.spawn(at[0], at[1] + 1, at[2], { n: 60, colors: ['#ff5d8f', '#ffb3d1', '#ffffff', '#62b6ff'], speed: 6, up: 5, size: 0.45, life: 1.4, gravity: 4 });
         likeReact(b.mesh, 10);
@@ -405,16 +431,34 @@ function onEffect(e) {
 }
 
 // ---------- Bucle de dibujo ----------
+// Opciones de las estelas: objetos fijos para no crear basura en cada frame.
+const TRAIL = {
+  sparkle: { n: 1, colors: ['#ffffff', '#ffe066'], speed: 0.4, up: 0.6, size: 0.35, life: 0.7, gravity: 0 },
+  rocket: { n: 2, colors: ['#ffb43a', '#ff5d3a', '#fff4b0'], speed: 1, up: 0.3, size: 0.3, life: 0.45, gravity: -1 },
+  boost: { n: 1, colors: ['#ffffff', '#bfe9ff', '#62b6ff'], speed: 0.2, up: 0, size: 0.3, life: 0.4, gravity: 0 },
+  rainbow: ['#ff5d8f', '#ffb43a', '#ffe066', '#8be08b', '#62b6ff', '#9a7dff'].map((c) => ({ n: 1, colors: [c], speed: 0.3, up: 0.2, size: 0.7, life: 1.2, gravity: 0 })),
+  crown: { n: 1, colors: ['#fff4b0', '#ffd34d', '#ffffff'], speed: 0.5, up: 0.8, size: 0.4, life: 0.8, gravity: 0 },
+};
+let frameN = 0;
 const tmp = new THREE.Vector3();
 let lastT = now();
-function frame() {
-  try { draw(); } catch (e) { console.error(e); } // un error de dibujo nunca congela el overlay
+const frameMs = 1000 / fpsCap;
+let lastFrame = 0;
+function frame(ts) {
   requestAnimationFrame(frame);
+  if (fpsCap < 60) {
+    const elapsed = ts - lastFrame;
+    if (elapsed < frameMs - 1) return; // todavía no toca: no se dibuja nada
+    lastFrame = elapsed > frameMs * 4 ? ts : ts - (elapsed % frameMs);
+  }
+  try { draw(); } catch (e) { console.error(e); } // un error de dibujo nunca congela el overlay
 }
 function draw() {
   const clock = now();
   const dt = Math.min(0.05, clock - lastT);
   lastT = clock;
+  const rate = Math.min(2, dt * 60); // 1 a 60 fps, 2 a 30 fps
+  frameN += 1;
   if (!S) { renderer.render(scene, camera); return; }
   const map = MAPS[S.mapIndex];
   const live = S.phase === 'race' && !S.paused;
@@ -452,14 +496,14 @@ function draw() {
     b.lastY = p.y;
     // Rastros de los efectos de regalo
     const c = b.mesh.userData.cosmetic?.id;
-    if (c === 'sparkle' && Math.random() < 0.5) particles.spawn(p.x + (Math.random() - 0.5) * 1.4, p.y + 0.4 + Math.random() * 1.6, W(p.z) + (Math.random() - 0.5), { n: 1, colors: ['#ffffff', '#ffe066'], speed: 0.4, up: 0.6, size: 0.35, life: 0.7, gravity: 0 });
-    if (c === 'rocket' && Math.random() < 0.8) particles.spawn(p.x, p.y + 0.05, W(p.z) + 0.4, { n: 2, colors: ['#ffb43a', '#ff5d3a', '#fff4b0'], speed: 1, up: 0.3, size: 0.3, life: 0.45, gravity: -1 });
-    if (b.boostUntil > now() && Math.random() < 0.8) particles.spawn(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.3 + Math.random() * 0.9, W(p.z) + 0.7, { n: 1, colors: ['#ffffff', '#bfe9ff', '#62b6ff'], speed: 0.2, up: 0, size: 0.3, life: 0.4, gravity: 0 });
+    // (las probabilidades son por frame: `rate` las ajusta para emitir lo mismo por segundo a 30 que a 60 fps)
+    if (c === 'sparkle' && Math.random() < 0.5 * rate) particles.spawn(p.x + (Math.random() - 0.5) * 1.4, p.y + 0.4 + Math.random() * 1.6, W(p.z) + (Math.random() - 0.5), TRAIL.sparkle);
+    if (c === 'rocket' && Math.random() < 0.8 * rate) particles.spawn(p.x, p.y + 0.05, W(p.z) + 0.4, TRAIL.rocket);
+    if (b.boostUntil > clock && Math.random() < 0.8 * rate) particles.spawn(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.3 + Math.random() * 0.9, W(p.z) + 0.7, TRAIL.boost);
     if (c === 'crown') {
       // Estela arcoíris gruesa y chispas doradas alrededor de la corona
-      const rainbow = ['#ff5d8f', '#ffb43a', '#ffe066', '#8be08b', '#62b6ff', '#9a7dff'];
-      for (let i = 0; i < 2; i++) particles.spawn(p.x + (i - 0.5) * 0.5, p.y + 0.6 + Math.random() * 0.5, W(p.z) + 0.6, { n: 1, colors: [rainbow[Math.floor(clock * 10 + i * 3) % 6]], speed: 0.3, up: 0.2, size: 0.7, life: 1.2, gravity: 0 });
-      if (Math.random() < 0.6) particles.spawn(p.x + (Math.random() - 0.5) * 1.6, p.y + 1.9 + Math.random() * 0.8, W(p.z) + (Math.random() - 0.5) * 1.2, { n: 1, colors: ['#fff4b0', '#ffd34d', '#ffffff'], speed: 0.5, up: 0.8, size: 0.4, life: 0.8, gravity: 0 });
+      for (let i = 0; i < 2; i++) if (Math.random() < rate) particles.spawn(p.x + (i - 0.5) * 0.5, p.y + 0.6 + Math.random() * 0.5, W(p.z) + 0.6, TRAIL.rainbow[Math.floor(clock * 10 + i * 3) % 6]);
+      if (Math.random() < 0.6 * rate) particles.spawn(p.x + (Math.random() - 0.5) * 1.6, p.y + 1.9 + Math.random() * 0.8, W(p.z) + (Math.random() - 0.5) * 1.2, TRAIL.crown);
     }
     if (b.state !== 3 && p.y > -2) {
       order.push({ b, z: p.z });
@@ -494,7 +538,8 @@ function draw() {
   updateHearts();
 
   // Etiquetas y globitos sobre cada frijolito
-  if (showNames) {
+  // Como mucho 30 veces por segundo (a 60 fps, un frame sí y otro no) y sólo si el valor cambió.
+  if (showNames && (fpsCap <= 30 || frameN % 2 === 0)) {
     for (const b of beans.values()) {
       if (!b.tag || !b.cur) continue;
       const cid = b.mesh.userData.cosmetic?.id;
@@ -503,12 +548,14 @@ function draw() {
       const dist = tmp.distanceTo(camera.position);
       tmp.project(camera);
       const visible = tmp.z < 1 && tmp.x > -1.1 && tmp.x < 1.1 && tmp.y > -1.1 && tmp.y < 1.1 && b.mesh.position.y > -4;
-      b.tag.style.display = visible ? '' : 'none';
+      if (b.tagVisible !== visible) { b.tagVisible = visible; b.tag.style.display = visible ? '' : 'none'; }
       if (!visible) continue;
       const sx = (tmp.x * 0.5 + 0.5) * 1080, sy = (-tmp.y * 0.5 + 0.5) * 1920;
       const scale = Math.max(0.55, Math.min(1.15, 22 / dist));
-      b.tag.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%) scale(${scale})`;
-      b.tag.style.zIndex = String(1000 - Math.round(dist * 5) + (b.bubble ? 500 : 0));
+      const tf = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
+      if (b.tagTf !== tf) { b.tagTf = tf; b.tag.style.transform = tf; }
+      const zi = 1000 - Math.round(dist * 5) + (b.bubble ? 500 : 0);
+      if (b.tagZ !== zi) { b.tagZ = zi; b.tag.style.zIndex = String(zi); }
     }
   }
 }

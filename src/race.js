@@ -5,12 +5,15 @@ import { BEAN_R, GRAVITY, floorAt, segmentAt, gapAhead, hammerAt, sweeperAngle, 
 import { PHYSICS } from './config.js';
 
 export const STATE = { run: 0, air: 1, stun: 2, fall: 3, finished: 4 };
+const LOOK_AHEAD = [0, 2, 4, 6]; // metros hacia delante que miran para medir el ancho de la pista
 
 /** Generador pseudoaleatorio con semilla (carreras reproducibles en los tests). */
 export function seeded(seed = 1) {
   let s = seed >>> 0 || 1;
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
+
+const byZ = (a, b) => a.z - b.z;
 
 export class Race {
   /**
@@ -75,7 +78,8 @@ export class Race {
     const obstacles = map.obstacles;
 
     for (const b of this.beans.values()) {
-      const grounded = b.y <= 0.001 && b.state !== STATE.fall && floorAt(map, b.x, b.z, t);
+      const floorNow = floorAt(map, b.x, b.z, t); // se consulta una vez: hasta la integración no se mueve
+      const grounded = b.y <= 0.001 && b.state !== STATE.fall && floorNow;
 
       // ---------- Control automático (correr, esquivar, saltar) ----------
       if (b.state === STATE.finished) {
@@ -86,7 +90,7 @@ export class Race {
         b.state = STATE.run;
         // Ancho útil: el menor entre el tramo actual y el que viene (miran un poco hacia delante)
         let half = 99;
-        for (const look of [0, 2, 4, 6]) {
+        for (const look of LOOK_AHEAD) {
           const s = segmentAt(map, b.z + look);
           if (s) half = Math.min(half, s[2] / 2 - 0.9);
         }
@@ -134,8 +138,7 @@ export class Race {
       }
 
       // ---------- Integración ----------
-      const onFloorNow = floorAt(map, b.x, b.z, t);
-      if (b.y > 0.001 || b.vy > 0 || !onFloorNow || b.state === STATE.fall) {
+      if (b.y > 0.001 || b.vy > 0 || !floorNow || b.state === STATE.fall) {
         b.vy -= GRAVITY * dt;
       }
       b.x += b.vx * dt;
@@ -190,6 +193,8 @@ export class Race {
     this.#separate();
     return events;
   }
+
+  #sepList = [];
 
   #knock(b, vx, vy, vz, events, by) {
     if (b.state === STATE.finished || b.state === STATE.fall || this.t < b.stunUntil - 0.5) return;
@@ -250,7 +255,10 @@ export class Race {
 
   /** Los frijolitos se empujan entre ellos (no se atraviesan). */
   #separate() {
-    const list = [...this.beans.values()].filter((b) => b.state !== STATE.fall).sort((a, b) => a.z - b.z);
+    const list = this.#sepList; // lista reutilizada: no se crean arrays nuevos 20 veces por segundo
+    list.length = 0;
+    for (const b of this.beans.values()) if (b.state !== STATE.fall) list.push(b);
+    list.sort(byZ);
     const min = BEAN_R * 2;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
