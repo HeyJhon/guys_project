@@ -357,3 +357,21 @@ test('calm: sólo en pausa, podio o salida sin cuenta atrás cercana (el servido
   assert.equal(game.phase, 'results');
   assert.equal(game.calm, true);
 });
+
+test('nextRaceMs: lo que falta para que empiece la siguiente carrera (para el aviso del overlay)', () => {
+  const { game, advance } = setup();
+  assert.equal(game.snapshot().nextRaceMs, null);            // salida sin corredores: no corre la cuenta atrás
+  game.handle({ type: 'member', user: u(1) });
+  advance(2000);
+  assert.equal(game.snapshot().nextRaceMs, RACE.lobbyMs - 2000);
+  advance(RACE.lobbyMs);
+  assert.equal(game.phase, 'race');
+  assert.equal(game.snapshot().nextRaceMs, null);            // en carrera no hay aviso
+  game.skip();                                               // fin de carrera -> podio
+  assert.equal(game.phase, 'results');
+  assert.equal(game.snapshot().nextRaceMs, RACE.resultsMs + RACE.lobbyMs); // podio + salida
+  advance(3000);
+  assert.equal(game.snapshot().nextRaceMs, RACE.resultsMs - 3000 + RACE.lobbyMs);
+  game.setSettings({ autoRestart: false });
+  assert.equal(game.snapshot().nextRaceMs, null);            // reinicio manual: no se sabe cuándo
+});

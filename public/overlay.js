@@ -197,12 +197,21 @@ function renderHud(st) {
     setClass('#center', 'hidden', true);
     lastCount = null;
   }
+  // Aviso de la próxima carrera (hasta que la cuenta atrás de 3 s toma el centro)
+  const nr = st.nextRaceMs;
+  const showNext = typeof nr === 'number' && nr > 3000 && (st.phase === 'results' || st.phase === 'lobby');
+  setClass('#next-race', 'hidden', !showNext);
+  if (showNext) {
+    const secs = Math.ceil(nr / 1000);
+    setText('#nr-unit', secs === 1 ? 'segundo' : 'segundos');
+    if (changed('#nr-secs|n', secs)) { el$('#nr-secs').textContent = secs; restartAnim(el$('#nr-secs'), 'tick'); }
+  } else domLast.delete('#nr-secs|n');
   // Podio
   setClass('#podium', 'hidden', st.phase !== 'results');
   if (st.phase === 'results') {
     renderPodium(st.podium ?? [], map.name); // también si el overlay se recarga en el podio
     const secs = st.resultsLeftMs !== null ? Math.ceil(st.resultsLeftMs / 1000) : null;
-    setText('#pod-next', secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name} en ${secs}…` : 'Esperando al streamer…');
+    setText('#pod-next', secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name}` : 'Esperando al streamer…'); // los segundos van en el aviso grande
   }
 }
 
