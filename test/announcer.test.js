@@ -59,6 +59,23 @@ test('con mucha interacción no hay bienvenidas', () => {
   assert.deepEqual(said, []);
 });
 
+test('una avalancha de entradas no se saluda (y vuelve a saludarse al calmarse)', () => {
+  const { a, said, run, advance } = setup();
+  run(VOICE.welcomeQuietMs);
+  for (let i = 0; i < VOICE.welcomeCrowd; i++) a.onMember('@u' + i);
+  assert.equal(a.crowded(), true);
+  assert.equal(a.pendingWelcomes.length, 0);   // la cola se vació: nadie espera turno
+  run(VOICE.welcomeMaxWaitMs);
+  assert.ok(said.every((s) => s !== 'welcome:@u' + (VOICE.welcomeCrowd - 1)));
+  advance(VOICE.busyWindowMs + 1);
+  assert.equal(a.crowded(), false);
+  said.length = 0;
+  run(VOICE.welcomeQuietMs);
+  a.onMember('@tranquilo');
+  run(VOICE.welcomeMinGapMs + 250);
+  assert.deepEqual(said, ['welcome:@tranquilo']);
+});
+
 test('la actividad alta caduca tras la ventana', () => {
   const { a, advance } = setup();
   for (let i = 0; i < VOICE.busyThreshold; i++) a.onInteraction();

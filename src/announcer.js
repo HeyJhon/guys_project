@@ -20,6 +20,7 @@ export class Announcer {
     this.voiceFree = voiceFree;
     this.settings = settings;
     this.recent = [];                 // marcas de tiempo de interacciones recientes
+    this.recentMembers = [];          // marcas de tiempo de las últimas entradas al live
     this.lastInteractionAt = now();   // al arrancar, cuenta como "acaba de haber actividad"
     this.lastPromptAt = 0;
     this.lastWelcomeAt = -Infinity;
@@ -38,6 +39,13 @@ export class Announcer {
     return this.recent.length >= VOICE.busyThreshold;
   }
 
+  /** Avalancha de entradas: saludar a cada uno sólo estorbaría al juego. */
+  crowded() {
+    const cutoff = this.now() - VOICE.busyWindowMs;
+    while (this.recentMembers.length && this.recentMembers[0] < cutoff) this.recentMembers.shift();
+    return this.recentMembers.length >= VOICE.welcomeCrowd;
+  }
+
   /** Comentario, like, follow, share o regalo. */
   onInteraction() {
     const t = this.now();
@@ -52,7 +60,9 @@ export class Announcer {
    */
   onMember(name) {
     if (!this.settings().welcomeVoice) return false;
-    if (this.busy()) return false;
+    this.recentMembers.push(this.now());
+    if (this.recentMembers.length > 200) this.recentMembers.shift();
+    if (this.busy() || this.crowded()) { this.pendingWelcomes = []; return false; }
     if (this.pendingWelcomes.some((p) => p.name === name)) return false; // ya está esperando
     this.pendingWelcomes.push({ name, at: this.now() });
     while (this.pendingWelcomes.length > VOICE.welcomeQueueMax) this.pendingWelcomes.shift();
@@ -61,8 +71,8 @@ export class Announcer {
 
   #tryWelcome() {
     const t = this.now();
-    if (this.busy() || !this.settings().welcomeVoice) {
-      this.pendingWelcomes = []; // ya hay mucha actividad (o se desactivó): no se saluda
+    if (this.busy() || this.crowded() || !this.settings().welcomeVoice) {
+      this.pendingWelcomes = []; // ya hay mucha actividad o una avalancha (o se desactivó): no se saluda
       return false;
     }
     // Quitamos los que llevan demasiado esperando

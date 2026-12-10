@@ -6,7 +6,7 @@
 // Se puede apagar en el panel. El resto lo deciden la física, los obstáculos y la suerte.
 
 export const RACE = {
-  lobbyMs: 9_000,         // cuenta atrás en la salida antes de cada carrera
+  lobbyMs: 20_000,        // cuenta atrás en la salida antes de cada carrera
   maxRaceMs: 100_000,     // si nadie termina, la carrera acaba a los 100 s
   resultsMs: 9_000,       // pantalla del podio antes de la siguiente carrera
   qualifyRatio: 0.4,      // la carrera termina cuando cruza la meta el 40 % de los corredores…
@@ -135,6 +135,7 @@ export const VOICE = {
   welcomeQuietMs: 3_000,
   welcomeMaxWaitMs: 15_000,
   welcomeQueueMax: 3,
+  welcomeCrowd: 8, // si entran 8 o más en busyWindowMs es una avalancha: no se saluda a nadie (el juego tiene prioridad)
 };
 
 // Palabras que, si aparecen en un nombre de usuario, hacen que se muestre como "anónimo".

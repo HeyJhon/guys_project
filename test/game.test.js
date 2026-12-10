@@ -357,3 +357,38 @@ test('calm: sólo en pausa, podio o salida sin cuenta atrás cercana (el servido
   assert.equal(game.phase, 'results');
   assert.equal(game.calm, true);
 });
+
+test('nextRaceMs: cuenta atrás de la salida (el aviso no sale en carrera ni en el podio)', () => {
+  const { game, advance } = setup();
+  assert.equal(game.snapshot().nextRaceMs, null);            // salida sin corredores: no corre la cuenta atrás
+  game.handle({ type: 'member', user: u(1) });
+  advance(2000);
+  assert.equal(game.snapshot().nextRaceMs, RACE.lobbyMs - 2000);
+  advance(RACE.lobbyMs);
+  assert.equal(game.phase, 'race');
+  assert.equal(game.snapshot().nextRaceMs, null);            // en carrera no hay aviso
+  game.skip();                                               // fin de carrera -> podio
+  assert.equal(game.phase, 'results');
+  assert.equal(game.snapshot().nextRaceMs, null);            // premiando a los 3 primeros: sin aviso
+  advance(RACE.resultsMs + 100);
+  assert.equal(game.phase, 'lobby');                         // la salida de la siguiente carrera
+  assert.ok(game.snapshot().nextRaceMs > RACE.lobbyMs - 500);
+});
+
+test('showRanking: activo por defecto y se puede cambiar', () => {
+  const { game } = setup();
+  assert.equal(game.settings.showRanking, true);
+  assert.equal(game.setSettings({ showRanking: false }).showRanking, false);
+  assert.equal(game.setSettings({ showRanking: true }).showRanking, true);
+});
+
+test('topWinners: los 5 que más han ganado, de más a menos (empates por nombre)', () => {
+  const crowns = { '@f': 1, '@b': 5, '@c': 5, '@a': 9, '@e': 2, '@d': 3, '@cero': 0 };
+  const { game } = setup({ stats: { races: 30, crowns } });
+  assert.deepEqual(game.topWinners(5), [
+    { name: '@a', wins: 9 }, { name: '@b', wins: 5 }, { name: '@c', wins: 5 }, { name: '@d', wins: 3 }, { name: '@e', wins: 2 },
+  ]);
+  assert.equal(game.topWinners(2).length, 2);
+  game.resetStats();
+  assert.deepEqual(game.topWinners(5), []);
+});

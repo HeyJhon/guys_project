@@ -96,6 +96,7 @@ export function normalizeSettings(raw = {}) {
     viewerCap: raw.viewerCap !== false,      // quitar frijolitos si hay más que espectadores reales en el live
     commentBoost: raw.commentBoost !== false, // comentar = acelerón pequeño
     podiumRewards: raw.podiumRewards !== false, // corona / globo / destellos para el podio
+    showRanking: raw.showRanking !== false,  // mostrar en el overlay el top 5 histórico de ganadores
     gifts: normalizeGifts(raw.gifts),        // efectos de regalo: activo y coste en diamantes
     likeGiant: normalizeLikeGiant(raw.likeGiant), // likes para volverse Gigante (0 = nunca)
   };
@@ -211,6 +212,16 @@ export class Game {
       }
     }
     return removed;
+  }
+
+  /**
+   * Cuánto falta para que EMPIECE la siguiente carrera, para el aviso "Próxima carrera en N segundos".
+   * Sólo mientras se forma la salida (no durante el podio): es la cuenta atrás de la salida.
+   * null si no corre (podio, carrera, o salida sin corredores).
+   */
+  nextRaceMs() {
+    if (this.phase !== 'lobby' || !this.race.beans.size) return null;
+    return Math.max(0, RACE.lobbyMs - (this.now() - this.phaseAt));
   }
 
   /** Nº de espectadores que reportó TikTok (null si el dato es viejo o aún no ha llegado). */
@@ -427,6 +438,15 @@ export class Game {
 
   resetStats() { this.stats = { races: 0, crowns: {} }; }
 
+  /** Los que más carreras han ganado: [{ name, wins }], de más a menos (empates por nombre). */
+  topWinners(n = 5) {
+    return Object.entries(this.stats.crowns ?? {})
+      .filter(([, wins]) => wins > 0)
+      .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+      .slice(0, n)
+      .map(([name, wins]) => ({ name, wins }));
+  }
+
   // ---------- Bucle ----------
 
   tick() {
@@ -489,6 +509,7 @@ export class Game {
       countdownMs: this.phase === 'lobby' && this.race.beans.size ? Math.max(0, RACE.lobbyMs - (now - this.phaseAt)) : null,
       timeLeftMs: this.phase === 'race' ? Math.max(0, RACE.maxRaceMs - (now - this.phaseAt)) : null,
       resultsLeftMs: this.phase === 'results' && this.settings.autoRestart ? Math.max(0, RACE.resultsMs - (now - this.phaseAt)) : null,
+      nextRaceMs: this.nextRaceMs(),
       quota: this.quota,
       finished: this.race.finishOrder.length,
       likes: this.likeTotal,

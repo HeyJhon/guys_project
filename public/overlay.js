@@ -1,5 +1,5 @@
 // Overlay "Gomi Rush": recibe el estado del servidor y dibuja la carrera en 3D (Three.js).
-// Parámetros de URL: ?bg=transparent  ?names=0 (sin etiquetas)  ?bubbles=0  ?acts=0 (laterales)  ?gifts=0 (barra de regalos)  ?sound=0  ?quality=low
+// Parámetros de URL: ?top=0 (sin el top 5 de ganadores)  ?bg=transparent  ?names=0 (sin etiquetas)  ?bubbles=0  ?acts=0 (laterales)  ?gifts=0 (barra de regalos)  ?sound=0  ?quality=low
 //                    ?fps=60 (por defecto 30)  ?scale=0.75 (resolución del 3D, 0.5-1)
 import * as THREE from 'three';
 import { MAPS } from '/shared/maps.js';
@@ -19,6 +19,7 @@ const fpsCap = Math.max(10, Math.min(60, Number(params.get('fps')) || 30));
 const renderScale = Math.max(0.5, Math.min(1, Number(params.get('scale')) || 1));
 if (params.get('acts') === '0' || params.get('howto') === '0') { $('#left').classList.add('hidden'); $('#right').classList.add('hidden'); }
 if (params.get('gifts') === '0') $('#giftbar').classList.add('hidden');
+const showRanking = params.get('top') !== '0';
 const transparent = params.get('bg') === 'transparent';
 if (transparent) document.body.classList.add('transparent');
 
@@ -140,6 +141,13 @@ function toast(icon, title, sub = '', cls = '', ms = 3800) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, ms);
 }
 
+const MEDALS = ['🥇', '🥈', '🥉', '4', '5'];
+function renderRanking(list, show = true) {
+  const rows = showRanking && show ? list.slice(0, 5) : []; // ?top=0 lo quita siempre; el panel lo muestra u oculta
+  setClass('#ranking', 'hidden', !rows.length);
+  setHtml('#rk-list', rows.map((r, i) => `<div class="rk${i === 0 ? ' first' : ''}"><div class="rk-nm">${MEDALS[i]} ${esc(r.name)}</div><div class="rk-w">👑 ${r.wins}</div></div>`).join(''));
+}
+
 function renderGiftCards() {
   const card = (c) => `<div class="gift" data-c="${c.id}"><div class="cost"><i>🎁</i>${c.min}</div><div class="icon">${c.icon}</div>${esc(c.name)}</div>`;
   // Tarjeta de likes: "❤️ 30 = Gigante"
@@ -197,12 +205,21 @@ function renderHud(st) {
     setClass('#center', 'hidden', true);
     lastCount = null;
   }
+  // Aviso de la próxima carrera: sólo mientras se forma la salida (no durante el podio), hasta que la cuenta atrás de 3 s toma el centro
+  const nr = st.nextRaceMs;
+  const showNext = typeof nr === 'number' && nr > 3000 && st.phase === 'lobby';
+  setClass('#next-race', 'hidden', !showNext);
+  if (showNext) {
+    const secs = Math.ceil(nr / 1000);
+    setText('#nr-unit', secs === 1 ? 'segundo' : 'segundos');
+    if (changed('#nr-secs|n', secs)) { el$('#nr-secs').textContent = secs; restartAnim(el$('#nr-secs'), 'tick'); }
+  } else domLast.delete('#nr-secs|n');
   // Podio
   setClass('#podium', 'hidden', st.phase !== 'results');
   if (st.phase === 'results') {
     renderPodium(st.podium ?? [], map.name); // también si el overlay se recarga en el podio
     const secs = st.resultsLeftMs !== null ? Math.ceil(st.resultsLeftMs / 1000) : null;
-    setText('#pod-next', secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name} en ${secs}…` : 'Esperando al streamer…');
+    setText('#pod-next', secs !== null ? `Siguiente pista: ${MAPS[(st.mapIndex + 1) % MAPS.length].name}` : 'Esperando al streamer…'); // los segundos van en el aviso grande
   }
 }
 
@@ -580,6 +597,7 @@ function connect() {
         renderGiftCards();
         break;
       case 'players': onPlayers(msg.players); break;
+      case 'ranking': renderRanking(msg.ranking ?? [], msg.show !== false); break;
       case 'state': onState(msg.state); break;
       case 'effect': onEffect(msg.effect); break;
       case 'sound': play(msg.name); break;
